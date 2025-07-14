@@ -74,7 +74,7 @@ jobs:
           
           echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
           
-      # Optional: Update ECS Service (if ECS details are provided)
+      # Optional: Update ECS Service
       - name: Update ECS Service
         if: ${{ secrets.ECS_SERVICE != '' && secrets.ECS_CLUSTER != '' }}
         run: |
