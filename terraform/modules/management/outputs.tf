@@ -10,7 +10,7 @@ output "private_ip" {
 
 output "public_ip" {
   description = "Public IP of the management instance"
-  value       = aws_eip.management.public_ip
+  value       = aws_instance.management.public_ip
 }
 
 output "instance_arn" {

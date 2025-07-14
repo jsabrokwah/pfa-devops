@@ -103,7 +103,7 @@ resource "aws_security_group" "management" {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = ["10.0.0.0/16"]
+    cidr_blocks = ["0.0.0.0/0"]  # Restrict to your IP: ["YOUR_IP/32"]
   }
 
   ingress {
@@ -111,7 +111,7 @@ resource "aws_security_group" "management" {
     from_port   = 3000
     to_port     = 3000
     protocol    = "tcp"
-    cidr_blocks = ["10.0.0.0/16"]
+    cidr_blocks = ["0.0.0.0/0"]
   }
 
   ingress {
@@ -119,7 +119,7 @@ resource "aws_security_group" "management" {
     from_port   = 9090
     to_port     = 9090
     protocol    = "tcp"
-    cidr_blocks = ["10.0.0.0/16"]
+    cidr_blocks = ["0.0.0.0/0"]
   }
 
   egress {
