@@ -1,0 +1,42 @@
+name: PR Merged Workflow
+
+on:
+  workflow_call:
+    inputs:
+      pr_title:
+        description: 'Title of the Pull Request'
+        required: true
+        type: string
+      pr_author:
+        description: 'Author of the Pull Request'
+        required: true
+        type: string
+      pr_url:
+        description: 'URL of the Pull Request'
+        required: true
+        type: string
+      target_branch:
+        description: 'Target branch of the Pull Request'
+        required: true
+        type: string
+      repo_name:
+        description: 'Name of the repository (frontend, backend, etc.)'
+        required: true
+        type: string
+
+jobs:
+  notify-on-merge:
+    uses: ./.github/workflows/slack-notification.yml
+    with:
+      notification_title: "✅ *${{ inputs.repo_name }} Pull Request Merged to `${{ inputs.target_branch }}`*"
+      pr_title: ${{ inputs.pr_title }}
+      pr_author: ${{ inputs.pr_author }}
+      pr_url: ${{ inputs.pr_url }}
+      custom_message: |
+        📢 *Please pull the latest updates to avoid conflicts:*
+        ```bash
+        git checkout ${{ inputs.target_branch }}
+        git pull origin ${{ inputs.target_branch }}
+        ```
+    secrets:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
