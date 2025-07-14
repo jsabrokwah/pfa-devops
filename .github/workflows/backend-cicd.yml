@@ -3,6 +3,15 @@ name: Backend CI/CD
 on:
   workflow_call:
     inputs:
+      pr_title:
+        required: true
+        type: string
+      pr_author:
+        required: true
+        type: string
+      pr_url:
+        required: true
+        type: string
       target_branch:
         description: "Target branch of the deployment"
         required: true
@@ -15,6 +24,10 @@ on:
         description: "Commit SHA to build"
         required: true
         type: string
+      enable_ecs_deploy:
+        required: false
+        type: boolean
+        default: false
     secrets:
       AWS_ACCESS_KEY_ID:
         required: true
@@ -76,10 +89,13 @@ jobs:
           
       # Optional: Update ECS Service
       - name: Update ECS Service
-        if: ${{ secrets.ECS_SERVICE != '' && secrets.ECS_CLUSTER != '' }}
+        if: ${{ inputs.enable_ecs_deploy }}
+        env:
+          ECS_SERVICE: ${{ secrets.ECS_SERVICE }}
+          ECS_CLUSTER: ${{ secrets.ECS_CLUSTER }}
         run: |
           aws ecs update-service \
-            --service ${{ secrets.ECS_SERVICE }} \
-            --cluster ${{ secrets.ECS_CLUSTER }} \
+            --service $ECS_SERVICE \
+            --cluster $ECS_CLUSTER \
             --desired-count 1 \
             --force-new-deployment
