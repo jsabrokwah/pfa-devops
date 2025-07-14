@@ -7,6 +7,7 @@ variable "aws_region" {
 variable "aws_profile" {
   description = "AWS CLI profile"
   type        = string
+  default     = "pfa-iac"
 }
 
 variable "project_name" {

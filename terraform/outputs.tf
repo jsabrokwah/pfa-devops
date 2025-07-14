@@ -135,3 +135,9 @@ output "ecs_execution_role_arn" {
   description = "ARN of the ECS execution role"
   value       = module.ecs.execution_role_arn
 }
+
+output "aws_region" {
+  description = "AWS region"
+  value       = var.aws_region
+
+}

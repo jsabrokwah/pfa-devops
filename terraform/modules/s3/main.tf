@@ -74,6 +74,10 @@ resource "aws_s3_bucket_lifecycle_configuration" "static_assets" {
     id     = "transition_to_ia"
     status = "Enabled"
 
+    filter {
+      prefix = ""
+    }
+
     transition {
       days          = 30
       storage_class = "STANDARD_IA"
