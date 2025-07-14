@@ -1,0 +1,56 @@
+name: Reusable Slack Notification Workflow
+
+on:
+  workflow_call:
+    inputs:
+      notification_title:
+        required: true
+        type: string
+        description: "Title of the notification"
+      pr_title:
+        required: false
+        type: string
+        description: "Title of the Pull Request"
+      pr_author:
+        required: false
+        type: string
+        description: "Author of the Pull Request"
+      pr_url:
+        required: false
+        type: string
+        description: "URL of the Pull Request"
+      branch_name:
+        required: false
+        type: string
+        description: "Branch name"
+      custom_message:
+        required: false
+        type: string
+        description: "Custom message to include in notification"
+    secrets:
+      SLACK_WEBHOOK_URL:
+        required: true
+        description: "Slack webhook URL for notifications"
+
+jobs:
+  notify-slack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Slack Notification
+        uses: 8398a7/action-slack@v3
+        with:
+          status: custom
+          text: |
+            ${{ inputs.notification_title }}
+            
+            ${{ inputs.pr_title != '' && format('🔀 *PR Title:* {0}', inputs.pr_title) || '' }}
+            ${{ inputs.pr_author != '' && format('👤 *Author:* {0}', inputs.pr_author) || '' }}
+            ${{ inputs.pr_url != '' && format('🔗 [View PR]({0})', inputs.pr_url) || '' }}
+            ${{ inputs.branch_name != '' && format('🌿 *Branch:* {0}', inputs.branch_name) || '' }}
+            
+            ${{ inputs.custom_message != '' && inputs.custom_message || '' }}
+          fields: repo,ref,workflow,job,took
+          username: "CI Bot"
+          icon_emoji: ":rocket:"
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

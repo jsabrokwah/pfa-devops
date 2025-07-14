@@ -1,0 +1,77 @@
+# Personal Finance DevOps
+
+This repository centralizes DevOps configurations across the Personal Finance project, including Infrastructure as Code (IaC), Configuration as Code (CaC), and CI/CD workflows.
+
+## Centralized GitHub Actions Workflows
+
+This repository uses the "trigger workflow and wait" pattern to consolidate GitHub Actions workflows across all repositories in the Personal Finance project.
+
+### Workflow Structure
+
+- `.github/workflows/` - Contains all centralized workflows
+  - `slack-notification.yml` - Reusable workflow for sending Slack notifications
+  - `pr-merged.yml` - Consolidated workflow for handling PR merge notifications
+  - `workflow-dispatcher.yml` - Central event router that handles repository dispatch events
+
+### Branch-Specific Workflows
+
+The centralized workflow structure supports different branch transitions:
+
+1. **Feature → Dev Workflows**:
+
+   - Trigger when PRs are merged into the `dev` branch
+   - Event types: `frontend-feature-to-dev-merged`, `backend-feature-to-dev-merged`
+
+2. **Dev → Staging Workflows**:
+   - Trigger when PRs from `dev` are merged into the `staging` branch
+   - Event types: `frontend-dev-to-staging-merged`, `backend-dev-to-staging-merged`
+
+### Workflow Execution Flow
+
+1. **Event triggers** in individual repos (e.g., PR merge in frontend)
+2. **Repository dispatch** sends event data to this central repo with branch-specific event types
+3. **Workflow dispatcher** receives the event and triggers the appropriate workflow based on the event type
+4. **Centralized workflow** executes with the provided parameters and repository/branch context
+
+### Required Secrets
+
+To use these workflows, ensure the following secrets are configured in your GitHub repositories:
+
+- `SLACK_WEBHOOK_URL` - Webhook URL for Slack notifications (in the personal-finance-devops repo)
+- `REPO_ACCESS_TOKEN` - GitHub token with repo scope for cross-repo access (in the frontend and backend repos)
+
+### Adding New Workflows
+
+#### Adding a New Repository
+
+1. Create a trigger workflow in the new repository:
+
+   ```yaml
+   name: Trigger DevOps Workflow - Feature to Dev
+   on:
+     pull_request:
+       types: [closed]
+       branches:
+         - dev
+   jobs:
+     trigger-centralized-workflow:
+       if: github.event.pull_request.merged == true
+       # ... rest of the workflow
+   ```
+
+2. Update the workflow dispatcher in this repo:
+   - Add new event type in the `types` list
+   - Add a new handler job for the event
+
+#### Adding a New Branch Transition
+
+1. Create branch-specific trigger workflows in each repository
+2. Follow the naming convention: `<repo>-<source>-to-<target>-merged`
+3. Add appropriate conditions to verify the source and target branches
+4. Update the workflow dispatcher with the new event types
+
+#### Adding a New Workflow Type
+
+1. Create a new reusable workflow in this repository (e.g., `deployment.yml`)
+2. Add new event types to the repository_dispatch trigger in the workflow dispatcher
+3. Add handler jobs with event-specific conditions
