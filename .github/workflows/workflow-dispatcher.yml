@@ -11,64 +11,48 @@ on:
 jobs:
   handle-frontend-feature-to-dev-merged:
     if: github.event.action == 'frontend-feature-to-dev-merged'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-
-      - name: Trigger PR merged workflow
-        uses: peter-evans/workflow-dispatch@v2
-        with:
-          workflow: pr-merged.yml
-          token: ${{ secrets.GITHUB_TOKEN }}
-          inputs: '{"pr_title": "${{ github.event.client_payload.pr_title }}", "pr_author": "${{ github.event.client_payload.pr_author }}", "pr_url": "${{ github.event.client_payload.pr_url }}", "target_branch": "${{ github.event.client_payload.target_branch }}", "repo_name": "Frontend"}'
+    uses: ./.github/workflows/pr-merged.yml
+    with:
+      pr_title: ${{ github.event.client_payload.pr_title }}
+      pr_author: ${{ github.event.client_payload.pr_author }}
+      pr_url: ${{ github.event.client_payload.pr_url }}
+      target_branch: ${{ github.event.client_payload.target_branch }}
+      repo_name: "Frontend"
+    secrets:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
   handle-backend-feature-to-dev-merged:
     if: github.event.action == 'backend-feature-to-dev-merged'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-
-      - name: Trigger PR merged workflow
-        uses: peter-evans/workflow-dispatch@v2
-        with:
-          workflow: pr-merged.yml
-          token: ${{ secrets.GITHUB_TOKEN }}
-          inputs: '{"pr_title": "${{ github.event.client_payload.pr_title }}", "pr_author": "${{ github.event.client_payload.pr_author }}", "pr_url": "${{ github.event.client_payload.pr_url }}", "target_branch": "${{ github.event.client_payload.target_branch }}", "repo_name": "Backend"}'
+    uses: ./.github/workflows/pr-merged.yml
+    with:
+      pr_title: ${{ github.event.client_payload.pr_title }}
+      pr_author: ${{ github.event.client_payload.pr_author }}
+      pr_url: ${{ github.event.client_payload.pr_url }}
+      target_branch: ${{ github.event.client_payload.target_branch }}
+      repo_name: "Backend"
+    secrets:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
   handle-frontend-dev-to-staging-merged:
     if: github.event.action == 'frontend-dev-to-staging-merged'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-
-      - name: Trigger PR merged workflow
-        uses: peter-evans/workflow-dispatch@v2
-        with:
-          workflow: pr-merged.yml
-          token: ${{ secrets.GITHUB_TOKEN }}
-          inputs: '{"pr_title": "${{ github.event.client_payload.pr_title }}", "pr_author": "${{ github.event.client_payload.pr_author }}", "pr_url": "${{ github.event.client_payload.pr_url }}", "target_branch": "${{ github.event.client_payload.target_branch }}", "repo_name": "Frontend (Dev → Staging)"}'
+    uses: ./.github/workflows/pr-merged.yml
+    with:
+      pr_title: ${{ github.event.client_payload.pr_title }}
+      pr_author: ${{ github.event.client_payload.pr_author }}
+      pr_url: ${{ github.event.client_payload.pr_url }}
+      target_branch: ${{ github.event.client_payload.target_branch }}
+      repo_name: "Frontend (Dev → Staging)"
+    secrets:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
   handle-backend-dev-to-staging-merged:
     if: github.event.action == 'backend-dev-to-staging-merged'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-
-      - name: Trigger PR merged workflow
-        uses: peter-evans/workflow-dispatch@v2
-        with:
-          workflow: pr-merged.yml
-          token: ${{ secrets.GITHUB_TOKEN }}
-          inputs: '{"pr_title": "${{ github.event.client_payload.pr_title }}", "pr_author": "${{ github.event.client_payload.pr_author }}", "pr_url": "${{ github.event.client_payload.pr_url }}", "target_branch": "${{ github.event.client_payload.target_branch }}", "repo_name": "Backend (Dev → Staging)"}'
+    uses: ./.github/workflows/pr-merged.yml
+    with:
+      pr_title: ${{ github.event.client_payload.pr_title }}
+      pr_author: ${{ github.event.client_payload.pr_author }}
+      pr_url: ${{ github.event.client_payload.pr_url }}
+      target_branch: ${{ github.event.client_payload.target_branch }}
+      repo_name: "Backend (Dev → Staging)"
+    secrets:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
