@@ -40,16 +40,34 @@ jobs:
         uses: 8398a7/action-slack@v3
         with:
           status: custom
-          text: |
-            ${{ inputs.notification_title }}
-            
-            ${{ inputs.pr_title != '' && format('🔀 *PR Title:* {0}', inputs.pr_title) || '' }}
-            ${{ inputs.pr_author != '' && format('👤 *Author:* {0}', inputs.pr_author) || '' }}
-            ${{ inputs.pr_url != '' && format('🔗 [View PR]({0})', inputs.pr_url) || '' }}
-            ${{ inputs.branch_name != '' && format('🌿 *Branch:* {0}', inputs.branch_name) || '' }}
-            
-            ${{ inputs.custom_message != '' && inputs.custom_message || '' }}
-          fields: repo,ref,workflow,job,took
+          fields: repo,workflow,job,took
+          custom_payload: |
+            {
+              "text": "${{ inputs.notification_title }}",
+              "attachments": [
+                {
+                  "color": "good",
+                  "fields": [
+                    {
+                      "title": "PR Title",
+                      "value": "${{ inputs.pr_title }}",
+                      "short": false
+                    },
+                    {
+                      "title": "Author",
+                      "value": "${{ inputs.pr_author }}",
+                      "short": true
+                    },
+                    {
+                      "title": "PR URL",
+                      "value": "<${{ inputs.pr_url }}|View PR>",
+                      "short": true
+                    }
+                  ],
+                  "footer": "GitHub Actions"
+                }
+              ]
+            }
           username: "CI Bot"
           icon_emoji: ":rocket:"
         env:
