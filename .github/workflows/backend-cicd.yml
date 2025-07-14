@@ -4,15 +4,15 @@ on:
   workflow_call:
     inputs:
       target_branch:
-        description: 'Target branch of the deployment'
+        description: "Target branch of the deployment"
         required: true
         type: string
       repo_name:
-        description: 'Name of the repository'
+        description: "Name of the repository"
         required: true
         type: string
       commit_sha:
-        description: 'Commit SHA to build'
+        description: "Commit SHA to build"
         required: true
         type: string
     secrets:
@@ -24,43 +24,62 @@ on:
         required: true
       ECR_REPOSITORY:
         required: true
+      ECS_SERVICE:
+        required: false
+      ECS_CLUSTER:
+        required: false
+      ECS_TASK_DEFINITION:
+        required: false
 
 jobs:
-  build-and-push:
-    name: Build and Push to ECR
+  build-and-deploy:
+    name: Build and Deploy
     runs-on: ubuntu-latest
     # Only run if the target branch is staging
     if: ${{ inputs.target_branch == 'staging' }}
-    
+
     steps:
       - name: Checkout Backend Repository
         uses: actions/checkout@v3
         with:
-          repository: AmaliTech-GTP/backend
+          repository: AmaliTech-Training-Academy/personal-finance-backend
           ref: ${{ inputs.commit_sha }}
           token: ${{ secrets.GITHUB_TOKEN }}
-          
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v1
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
-          
+
       - name: Login to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v1
-        
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v1
-        
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v2
-        with:
-          context: .
-          push: true
-          tags: |
-            ${{ steps.login-ecr.outputs.registry }}/${{ secrets.ECR_REPOSITORY }}:${{ inputs.commit_sha }}
-            ${{ steps.login-ecr.outputs.registry }}/${{ secrets.ECR_REPOSITORY }}:staging-latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+
+      - name: Build, tag, and push image to Amazon ECR
+        id: build-image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ inputs.commit_sha }}
+        run: |
+          # Build the Docker image
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
+          docker tag $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:staging-latest
+          
+          # Push both tags to ECR
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:staging-latest
+          
+          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+          
+      # Optional: Update ECS Service (if ECS details are provided)
+      - name: Update ECS Service
+        if: ${{ secrets.ECS_SERVICE != '' && secrets.ECS_CLUSTER != '' }}
+        run: |
+          aws ecs update-service \
+            --service ${{ secrets.ECS_SERVICE }} \
+            --cluster ${{ secrets.ECS_CLUSTER }} \
+            --desired-count 1 \
+            --force-new-deployment
