@@ -40,17 +40,31 @@ jobs:
         uses: 8398a7/action-slack@v3
         with:
           status: custom
-          fields: repo,ref,workflow,job,took
+          fields: repo,workflow,job,took
           custom_payload: |
             {
+              "text": "${{ inputs.notification_title }}",
               "attachments": [
                 {
                   "color": "good",
-                  "title": "${{ inputs.notification_title }}",
-                  "text": "${{ inputs.pr_title != '' && format('🔀 *PR Title:* {0}\n', inputs.pr_title) || '' }}${{ inputs.pr_author != '' && format('👤 *Author:* {0}\n', inputs.pr_author) || '' }}${{ inputs.pr_url != '' && format('🔗 [View PR]({0})\n', inputs.pr_url) || '' }}${{ inputs.branch_name != '' && format('🌿 *Branch:* {0}\n', inputs.branch_name) || '' }}\n${{ inputs.custom_message || '' }}",
-                  "footer": "GitHub Actions",
-                  "footer_icon": "https://github.githubassets.com/favicon.ico",
-                  "ts": "${{ github.run_id }}"
+                  "fields": [
+                    {
+                      "title": "PR Title",
+                      "value": "${{ inputs.pr_title }}",
+                      "short": false
+                    },
+                    {
+                      "title": "Author",
+                      "value": "${{ inputs.pr_author }}",
+                      "short": true
+                    },
+                    {
+                      "title": "PR URL",
+                      "value": "<${{ inputs.pr_url }}|View PR>",
+                      "short": true
+                    }
+                  ],
+                  "footer": "GitHub Actions"
                 }
               ]
             }
