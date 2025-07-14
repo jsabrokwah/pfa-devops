@@ -40,16 +40,20 @@ jobs:
         uses: 8398a7/action-slack@v3
         with:
           status: custom
-          text: |
-            ${{ inputs.notification_title }}
-            
-            ${{ inputs.pr_title != '' && format('🔀 *PR Title:* {0}', inputs.pr_title) || '' }}
-            ${{ inputs.pr_author != '' && format('👤 *Author:* {0}', inputs.pr_author) || '' }}
-            ${{ inputs.pr_url != '' && format('🔗 [View PR]({0})', inputs.pr_url) || '' }}
-            ${{ inputs.branch_name != '' && format('🌿 *Branch:* {0}', inputs.branch_name) || '' }}
-            
-            ${{ inputs.custom_message != '' && inputs.custom_message || '' }}
           fields: repo,ref,workflow,job,took
+          custom_payload: |
+            {
+              "attachments": [
+                {
+                  "color": "good",
+                  "title": "${{ inputs.notification_title }}",
+                  "text": "${{ inputs.pr_title != '' && format('🔀 *PR Title:* {0}\n', inputs.pr_title) || '' }}${{ inputs.pr_author != '' && format('👤 *Author:* {0}\n', inputs.pr_author) || '' }}${{ inputs.pr_url != '' && format('🔗 [View PR]({0})\n', inputs.pr_url) || '' }}${{ inputs.branch_name != '' && format('🌿 *Branch:* {0}\n', inputs.branch_name) || '' }}\n${{ inputs.custom_message || '' }}",
+                  "footer": "GitHub Actions",
+                  "footer_icon": "https://github.githubassets.com/favicon.ico",
+                  "ts": "${{ github.run_id }}"
+                }
+              ]
+            }
           username: "CI Bot"
           icon_emoji: ":rocket:"
         env:
