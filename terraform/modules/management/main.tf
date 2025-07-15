@@ -100,10 +100,6 @@ resource "aws_instance" "management" {
   iam_instance_profile       = aws_iam_instance_profile.management.name
   associate_public_ip_address = true
 
-  user_data = base64encode(templatefile("${path.module}/user_data.sh", {
-    name_prefix = var.name_prefix
-  }))
-
   root_block_device {
     volume_type = "gp3"
     volume_size = 20
@@ -111,7 +107,7 @@ resource "aws_instance" "management" {
   }
 
   tags = merge(var.tags, {
-    Name = "${var.name_prefix}-management"
+    Name = "${var.name_prefix}-monitoring"
   })
 }
 
