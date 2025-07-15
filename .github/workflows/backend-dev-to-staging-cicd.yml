@@ -51,7 +51,7 @@ on:
 jobs:
   build-and-deploy:
     name: Build and Deploy
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     # Only run if the workflow is triggered by merging dev to staging
     if: ${{ inputs.target_branch == 'staging' && inputs.repo_name == 'personal-finance-backend' }}
 
@@ -106,7 +106,7 @@ jobs:
   notify-slack:
     name: Notify Slack
     needs: build-and-deploy
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     if: ${{ needs.build-and-deploy.result == 'success' }}
     steps:
       - name: Send Slack Notification
@@ -161,7 +161,7 @@ jobs:
   notify-slack-failure:
     name: Notify Slack of Failure
     needs: build-and-deploy
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     if: ${{ needs.build-and-deploy.result == 'failure' }}
     steps:
       - name: Send Slack Notification
