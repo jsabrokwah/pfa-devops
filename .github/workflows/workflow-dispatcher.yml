@@ -84,7 +84,7 @@ jobs:
   build-backend-staging:
     needs: notify-backend-dev-to-staging-merged
     if: github.event.action == 'backend-dev-to-staging-merged'
-    uses: ./.github/workflows/dev-to-staging-cicd.yml
+    uses: ./.github/workflows/backend-dev-to-staging-cicd.yml
     with:
       pr_title: ${{ github.event.client_payload.pr_title }}
       pr_author: ${{ github.event.client_payload.pr_author }}
