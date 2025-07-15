@@ -112,6 +112,16 @@ jobs:
           echo "PR Author: ${{ github.event.client_payload.pr_author }}"
           echo "Target Branch: ${{ github.event.client_payload.target_branch }}"
           echo "Source Branch: ${{ github.event.client_payload.source_branch || 'not provided' }}"
+          
+  # Test with a simple workflow
+  test-simple-workflow:
+    needs: direct-build-staging
+    if: github.event.action == 'backend-dev-to-staging-merged'
+    uses: ./.github/workflows/simple-test-workflow.yml
+    with:
+      test_input: "Test from dispatcher"
+    secrets:
+      TEST_SECRET: ${{ secrets.SLACK_WEBHOOK_URL }} # Using existing secret for testing
       
   # CI/CD job for backend when merged to staging
   build-backend-staging:
