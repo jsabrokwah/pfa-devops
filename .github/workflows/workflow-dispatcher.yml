@@ -99,51 +99,9 @@ jobs:
           echo "Full Event Payload:"
           echo "${{ toJSON(github.event) }}"
       
-  # Direct build job for staging
-  direct-build-staging:
-    runs-on: ubuntu-latest
-    needs: notify-backend-dev-to-staging-merged
-    if: github.event.action == 'backend-dev-to-staging-merged'
-    steps:
-      - name: Check Out
-        run: echo "This is a test job that would run the build directly"
-      - name: Echo Variables
-        run: |
-          echo "PR Title: ${{ github.event.client_payload.pr_title }}"
-          echo "PR Author: ${{ github.event.client_payload.pr_author }}"
-          echo "Target Branch: ${{ github.event.client_payload.target_branch }}"
-          echo "Source Branch: ${{ github.event.client_payload.source_branch || 'not provided' }}"
-          
-  # Test with a simple workflow
-  test-simple-workflow:
-    needs: direct-build-staging
-    if: github.event.action == 'backend-dev-to-staging-merged'
-    uses: ./.github/workflows/simple-test-workflow.yml
-    with:
-      test_input: "Test from dispatcher"
-    secrets:
-      TEST_SECRET: ${{ secrets.SLACK_WEBHOOK_URL }} # Using existing secret for testing
-      
-  # Test with a simplified CI/CD workflow
-  test-simplified-cicd:
-    needs: test-simple-workflow
-    if: github.event.action == 'backend-dev-to-staging-merged'
-    uses: ./.github/workflows/simplified-cicd.yml
-    with:
-      pr_title: ${{ github.event.client_payload.pr_title }}
-      pr_author: ${{ github.event.client_payload.pr_author }}
-      pr_url: ${{ github.event.client_payload.pr_url }}
-      target_branch: ${{ github.event.client_payload.target_branch }}
-      repo_name: "AmaliTech-Training-Academy/personal-finance-backend"
-      commit_sha: ${{ github.event.client_payload.commit_sha || github.sha }}
-    secrets:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-      
   # CI/CD job for backend when merged to staging
   build-backend-staging:
-    needs: [notify-backend-dev-to-staging-merged, direct-build-staging]
+    needs: notify-backend-dev-to-staging-merged
     if: github.event.action == 'backend-dev-to-staging-merged'
     uses: ./.github/workflows/backend-dev-to-staging-cicd.yml
     with:
