@@ -106,29 +106,107 @@ jobs:
     needs: build-and-deploy
     runs-on: ubuntu-latest
     if: ${{ needs.build-and-deploy.result == 'success' }}
-    uses: ./.github/workflows/slack-notification.yml
-    with:
-      notification_title: ':rocket: Dev-to-Staging build and deployment SUCCEEDED'
-      pr_title: ${{ inputs.pr_title }}
-      pr_author: ${{ inputs.pr_author }}
-      pr_url: ${{ inputs.pr_url }}
-      branch_name: ${{ inputs.target_branch }}
-      custom_message: "Build and deployment for ${{ inputs.repo_name }} on commit ${{ inputs.commit_sha }} was successful."
-    secrets:
-      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+    steps:
+      - name: Send Slack Notification
+        uses: 8398a7/action-slack@v3
+        with:
+          status: custom
+          fields: repo,workflow,job,took
+          custom_payload: |
+            {
+              "text": ":rocket: Dev-to-Staging build and deployment SUCCEEDED",
+              "attachments": [
+                {
+                  "color": "good",
+                  "fields": [
+                    {
+                      "title": "PR Title",
+                      "value": "${{ inputs.pr_title }}",
+                      "short": false
+                    },
+                    {
+                      "title": "Author",
+                      "value": "${{ inputs.pr_author }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Branch",
+                      "value": "${{ inputs.target_branch }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Repository",
+                      "value": "${{ inputs.repo_name }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Commit",
+                      "value": "${{ inputs.commit_sha }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Message",
+                      "value": "Build and deployment for ${{ inputs.repo_name }} on commit ${{ inputs.commit_sha }} was successful.",
+                      "short": false
+                    }
+                  ]
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
   notify-slack-failure:
     name: Notify Slack of Failure
     needs: build-and-deploy
     runs-on: ubuntu-latest
     if: ${{ needs.build-and-deploy.result == 'failure' }}
-    uses: ./.github/workflows/slack-notification.yml
-    with:
-      notification_title: ':x: Dev-to-Staging build and deployment FAILED'
-      pr_title: ${{ inputs.pr_title }}
-      pr_author: ${{ inputs.pr_author }}
-      pr_url: ${{ inputs.pr_url }}
-      branch_name: ${{ inputs.target_branch }}
-      custom_message: "Build and deployment for ${{ inputs.repo_name }} on commit ${{ inputs.commit_sha }} has failed. Please check the logs for details."
-    secrets:
-      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+    steps:
+      - name: Send Slack Notification
+        uses: 8398a7/action-slack@v3
+        with:
+          status: custom
+          fields: repo,workflow,job,took
+          custom_payload: |
+            {
+              "text": ":x: Dev-to-Staging build and deployment FAILED",
+              "attachments": [
+                {
+                  "color": "danger",
+                  "fields": [
+                    {
+                      "title": "PR Title",
+                      "value": "${{ inputs.pr_title }}",
+                      "short": false
+                    },
+                    {
+                      "title": "Author",
+                      "value": "${{ inputs.pr_author }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Branch",
+                      "value": "${{ inputs.target_branch }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Repository",
+                      "value": "${{ inputs.repo_name }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Commit",
+                      "value": "${{ inputs.commit_sha }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Message",
+                      "value": "Build and deployment for ${{ inputs.repo_name }} on commit ${{ inputs.commit_sha }} has failed. Please check the logs for details.",
+                      "short": false
+                    }
+                  ]
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
