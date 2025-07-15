@@ -81,6 +81,23 @@ jobs:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
 
+  # Debug job to see what's happening
+  debug-dev-to-staging:
+    runs-on: ubuntu-latest
+    if: github.event.action == 'backend-dev-to-staging-merged'
+    steps:
+      - name: Debug Event
+        run: |
+          echo "Event Action: ${{ github.event.action }}"
+          echo "Event Type: ${{ github.event_name }}"
+          echo "PR Title: ${{ github.event.client_payload.pr_title }}"
+          echo "PR Author: ${{ github.event.client_payload.pr_author }}"
+          echo "Target Branch: ${{ github.event.client_payload.target_branch }}"
+          echo "Source Branch: ${{ github.event.client_payload.source_branch }}"
+          echo "Commit SHA: ${{ github.event.client_payload.commit_sha }}"
+          echo "Full Event Payload:"
+          echo "${{ toJSON(github.event) }}"
+      
   # CI/CD job for backend when merged to staging
   build-backend-staging:
     needs: notify-backend-dev-to-staging-merged
