@@ -98,9 +98,24 @@ jobs:
           echo "Full Event Payload:"
           echo "${{ toJSON(github.event) }}"
       
+  # Direct build job for staging
+  direct-build-staging:
+    runs-on: ubuntu-latest
+    needs: notify-backend-dev-to-staging-merged
+    if: github.event.action == 'backend-dev-to-staging-merged'
+    steps:
+      - name: Check Out
+        run: echo "This is a test job that would run the build directly"
+      - name: Echo Variables
+        run: |
+          echo "PR Title: ${{ github.event.client_payload.pr_title }}"
+          echo "PR Author: ${{ github.event.client_payload.pr_author }}"
+          echo "Target Branch: ${{ github.event.client_payload.target_branch }}"
+          echo "Source Branch: ${{ github.event.client_payload.source_branch || 'not provided' }}"
+      
   # CI/CD job for backend when merged to staging
   build-backend-staging:
-    needs: notify-backend-dev-to-staging-merged
+    needs: [notify-backend-dev-to-staging-merged, direct-build-staging]
     if: github.event.action == 'backend-dev-to-staging-merged'
     uses: ./.github/workflows/backend-dev-to-staging-cicd.yml
     with:
