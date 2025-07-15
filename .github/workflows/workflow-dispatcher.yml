@@ -80,6 +80,7 @@ jobs:
       ECS_TASK_DEFINITION: ${{ secrets.ECS_TASK_DEFINITION }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
+
   # CI/CD job for backend when merged to staging
   build-backend-staging:
     needs: notify-backend-dev-to-staging-merged
@@ -92,7 +93,7 @@ jobs:
       target_branch: ${{ github.event.client_payload.target_branch }}
       commit_sha: ${{ github.event.client_payload.commit_sha || github.sha }}
       enable_ecs_deploy: true
-      repo_name: "backend"
+      repo_name: "AmaliTech-Training-Academy/personal-finance-backend"
     secrets:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
