@@ -123,6 +123,23 @@ jobs:
     secrets:
       TEST_SECRET: ${{ secrets.SLACK_WEBHOOK_URL }} # Using existing secret for testing
       
+  # Test with a simplified CI/CD workflow
+  test-simplified-cicd:
+    needs: test-simple-workflow
+    if: github.event.action == 'backend-dev-to-staging-merged'
+    uses: ./.github/workflows/simplified-cicd.yml
+    with:
+      pr_title: ${{ github.event.client_payload.pr_title }}
+      pr_author: ${{ github.event.client_payload.pr_author }}
+      pr_url: ${{ github.event.client_payload.pr_url }}
+      target_branch: ${{ github.event.client_payload.target_branch }}
+      repo_name: "AmaliTech-Training-Academy/personal-finance-backend"
+      commit_sha: ${{ github.event.client_payload.commit_sha || github.sha }}
+    secrets:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      
   # CI/CD job for backend when merged to staging
   build-backend-staging:
     needs: [notify-backend-dev-to-staging-merged, direct-build-staging]

@@ -1,0 +1,56 @@
+name: Simplified CI/CD Workflow
+
+on:
+  workflow_call:
+    inputs:
+      pr_title:
+        required: true
+        type: string
+      pr_author:
+        required: true
+        type: string
+      pr_url:
+        required: true
+        type: string
+      target_branch:
+        required: true
+        type: string
+      repo_name:
+        required: true
+        type: string
+      commit_sha:
+        required: true
+        type: string
+    secrets:
+      SLACK_WEBHOOK_URL:
+        required: true
+      AWS_ACCESS_KEY_ID:
+        required: true
+      AWS_SECRET_ACCESS_KEY:
+        required: true
+
+jobs:
+  simple-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v2
+      
+      - name: Echo inputs
+        run: |
+          echo "PR Title: ${{ inputs.pr_title }}"
+          echo "PR Author: ${{ inputs.pr_author }}"
+          echo "Target Branch: ${{ inputs.target_branch }}"
+          echo "Repo Name: ${{ inputs.repo_name }}"
+          echo "Commit SHA: ${{ inputs.commit_sha }}"
+          
+      - name: Test AWS credentials
+        run: |
+          if [[ -n "$AWS_ACCESS_KEY_ID" && -n "$AWS_SECRET_ACCESS_KEY" ]]; then
+            echo "AWS credentials are available"
+          else
+            echo "AWS credentials are not available"
+          fi
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
