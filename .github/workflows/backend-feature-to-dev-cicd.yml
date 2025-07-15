@@ -89,6 +89,15 @@ jobs:
           ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
           IMAGE_TAG: ${{ inputs.commit_sha }}
         run: |
+          # Clean environment variables to remove any whitespace or newlines
+          CLEAN_REGISTRY=$(echo "$ECR_REGISTRY" | tr -d '\n\r')
+          CLEAN_REPO=$(echo "$ECR_REPOSITORY" | tr -d '\n\r')
+          CLEAN_TAG=$(echo "$IMAGE_TAG" | tr -d '\n\r')
+
+          echo "Registry: $CLEAN_REGISTRY"
+          echo "Repository: $CLEAN_REPO"
+          echo "Tag: $CLEAN_TAG"
+
           # Make sure we're in a directory with a Dockerfile
           if [ -f "Dockerfile" ]; then
             echo "Found Dockerfile in current directory"
@@ -97,19 +106,19 @@ jobs:
             exit 1
           fi
 
-          # Build the Docker image with explicit context
+          # Build the Docker image with cleaned variables
           echo "Building Docker image..."
-          docker build -t "${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}" .
+          docker build -t "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG" .
 
           echo "Tagging Docker image..."
-          docker tag "${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}" "${ECR_REGISTRY}/${ECR_REPOSITORY}:dev-latest"
+          docker tag "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:dev-latest"
 
           # Push both tags to ECR
           echo "Pushing Docker images to ECR..."
-          docker push "${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
-          docker push "${ECR_REGISTRY}/${ECR_REPOSITORY}:dev-latest"
+          docker push "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+          docker push "$CLEAN_REGISTRY/$CLEAN_REPO:dev-latest"
 
-          echo "image=${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}" >> $GITHUB_OUTPUT
+          echo "image=$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG" >> $GITHUB_OUTPUT
 
       # Update ECS Service
       - name: Update ECS Service
