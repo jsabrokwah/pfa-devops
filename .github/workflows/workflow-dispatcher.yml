@@ -67,7 +67,7 @@ jobs:
       pr_author: ${{ github.event.client_payload.pr_author }}
       pr_url: ${{ github.event.client_payload.pr_url }}
       target_branch: ${{ github.event.client_payload.target_branch }}
-      repo_name: ${{ github.event.client_payload.repo_name }}
+      repo_name: "personal-finance-backend"
       commit_sha: ${{ github.event.client_payload.commit_sha }}
       enable_ecs_deploy: ${{ github.event.client_payload.enable_ecs_deploy }}
     secrets:
@@ -152,7 +152,7 @@ jobs:
       target_branch: ${{ github.event.client_payload.target_branch }}
       commit_sha: ${{ github.event.client_payload.commit_sha || github.sha }}
       enable_ecs_deploy: true
-      repo_name: "AmaliTech-Training-Academy/personal-finance-backend"
+      repo_name: "personal-finance-backend"
     secrets:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
