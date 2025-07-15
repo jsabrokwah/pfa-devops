@@ -9,7 +9,7 @@ on:
       - backend-dev-to-staging-merged
 
 jobs:
-  handle-frontend-feature-to-dev-merged:
+  notify-frontend-feature-to-dev-merged:
     if: github.event.action == 'frontend-feature-to-dev-merged'
     uses: ./.github/workflows/pr-merged.yml
     with:
@@ -21,7 +21,7 @@ jobs:
     secrets:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
-  handle-backend-feature-to-dev-merged:
+  notify-backend-feature-to-dev-merged:
     if: github.event.action == 'backend-feature-to-dev-merged'
     uses: ./.github/workflows/pr-merged.yml
     with:
@@ -33,7 +33,7 @@ jobs:
     secrets:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
-  handle-frontend-dev-to-staging-merged:
+  notify-frontend-dev-to-staging-merged:
     if: github.event.action == 'frontend-dev-to-staging-merged'
     uses: ./.github/workflows/pr-merged.yml
     with:
@@ -45,7 +45,7 @@ jobs:
     secrets:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
-  handle-backend-dev-to-staging-merged:
+  notify-backend-dev-to-staging-merged:
     if: github.event.action == 'backend-dev-to-staging-merged'
     uses: ./.github/workflows/pr-merged.yml
     with:
@@ -57,11 +57,34 @@ jobs:
     secrets:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
+  # CI/CD job for backend when merged to dev
+  build-backend-dev:
+    needs: notify-backend-feature-to-dev-merged
+    if: github.event.action == 'backend-feature-to-dev-merged'
+    uses: ./.github/workflows/backend-feature-to-dev-cicd.yml
+    with:
+      pr_title: ${{ github.event.client_payload.pr_title }}
+      pr_author: ${{ github.event.client_payload.pr_author }}
+      pr_url: ${{ github.event.client_payload.pr_url }}
+      target_branch: ${{ github.event.client_payload.target_branch }}
+      repo_name: ${{ github.event.client_payload.repo_name }}
+      commit_sha: ${{ github.event.client_payload.commit_sha }}
+      enable_ecs_deploy: ${{ github.event.client_payload.enable_ecs_deploy }}
+    secrets:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_REGION: ${{ secrets.AWS_REGION }}
+      ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+      ECS_SERVICE: ${{ secrets.ECS_SERVICE }}
+      ECS_CLUSTER: ${{ secrets.ECS_CLUSTER }}
+      ECS_TASK_DEFINITION: ${{ secrets.ECS_TASK_DEFINITION }}
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
   # CI/CD job for backend when merged to staging
   build-backend-staging:
-    needs: handle-backend-dev-to-staging-merged
+    needs: notify-backend-dev-to-staging-merged
     if: github.event.action == 'backend-dev-to-staging-merged'
-    uses: ./.github/workflows/backend-cicd.yml
+    uses: ./.github/workflows/dev-to-staging-cicd.yml
     with:
       pr_title: ${{ github.event.client_payload.pr_title }}
       pr_author: ${{ github.event.client_payload.pr_author }}
