@@ -74,13 +74,13 @@ jobs:
         id: login-ecr
         run: |
           # Clean variables to remove any newlines or whitespace
-          ACCOUNT_ID=$(echo "${{ secrets.AWS_ACCOUNT_ID }}" | tr -d '\n\r')
+          ACCOUNT_ID=825765383386
           REGION=$(echo "${{ secrets.AWS_REGION }}" | tr -d '\n\r')
-          
+
           # Get ECR password and construct registry URL
           ECR_PASSWORD=$(aws ecr get-login-password --region $REGION)
           ECR_REGISTRY="$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com"
-          
+
           echo "Using registry: $ECR_REGISTRY"
           echo "$ECR_PASSWORD" | sudo docker login --username AWS --password-stdin "$ECR_REGISTRY"
           echo "registry=$ECR_REGISTRY" >> $GITHUB_OUTPUT
