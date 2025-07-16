@@ -52,6 +52,15 @@ jobs:
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
           path: frontend-staging
 
+      - name: Debug - Check directories
+        run: |
+          echo "Current working directory:"
+          pwd
+          echo "List all directories:"
+          ls -la
+          echo "Check if frontend-staging exists:"
+          ls -la frontend-staging/ || echo "frontend-staging not found"
+
       - name: Setup Node.js
         uses: actions/setup-node@v3
         with:
