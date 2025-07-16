@@ -73,11 +73,16 @@ jobs:
       - name: Login to Amazon ECR
         id: login-ecr
         run: |
-          # Login directly with AWS CLI using a temporary token file
-          ECR_PASSWORD=$(aws ecr get-login-password --region ${{ secrets.AWS_REGION }})
-          ECR_REGISTRY="${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com"
+          # Clean variables to remove any newlines or whitespace
+          ACCOUNT_ID=$(echo "${{ secrets.AWS_ACCOUNT_ID }}" | tr -d '\n\r')
+          REGION=$(echo "${{ secrets.AWS_REGION }}" | tr -d '\n\r')
+          
+          # Get ECR password and construct registry URL
+          ECR_PASSWORD=$(aws ecr get-login-password --region $REGION)
+          ECR_REGISTRY="$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com"
+          
+          echo "Using registry: $ECR_REGISTRY"
           echo "$ECR_PASSWORD" | sudo docker login --username AWS --password-stdin "$ECR_REGISTRY"
-          # Set the registry output variable
           echo "registry=$ECR_REGISTRY" >> $GITHUB_OUTPUT
 
       - name: Debug Docker and environment
