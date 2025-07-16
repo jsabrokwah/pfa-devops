@@ -87,7 +87,7 @@ jobs:
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
-          IMAGE_TAG: ${{ inputs.commit_sha }}
+          IMAGE_TAG: latest
         run: |
           # Clean environment variables to remove any whitespace or newlines
           CLEAN_REGISTRY=$(echo "$ECR_REGISTRY" | tr -d '\n\r')
@@ -95,8 +95,8 @@ jobs:
           CLEAN_TAG=$(echo "$IMAGE_TAG" | tr -d '\n\r')
 
           echo "Registry: $CLEAN_REGISTRY"
-          echo "Repository: $CLEAN_REPO"
-          echo "Tag: $CLEAN_TAG"
+          echo "Image: $CLEAN_REPO:$CLEAN_TAG"
+          echo "Full URI: $CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
 
           # Make sure we're in a directory with a Dockerfile
           if [ -f "Dockerfile" ]; then
@@ -106,17 +106,22 @@ jobs:
             exit 1
           fi
 
-          # Build the Docker image with cleaned variables
+          # Build the Docker image with name matching the task definition
           echo "Building Docker image..."
-          docker build -t "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG" .
+          sudo docker build -t "$CLEAN_REPO:$CLEAN_TAG" .
 
-          echo "Tagging Docker image..."
-          docker tag "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:dev-latest"
+          # Tag with full ECR URI
+          echo "Tagging for ECR..."
+          sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
 
-          # Push both tags to ECR
-          echo "Pushing Docker images to ECR..."
-          docker push "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
-          docker push "$CLEAN_REGISTRY/$CLEAN_REPO:dev-latest"
+          # Push to ECR with correct tag
+          echo "Pushing Docker image to ECR..."
+          sudo docker push "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+
+          # Also store the commit SHA as a tag for traceability
+          COMMIT_SHA=$(echo "${{ inputs.commit_sha }}" | tr -d '\n\r')
+          sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:$COMMIT_SHA"
+          sudo docker push "$CLEAN_REGISTRY/$CLEAN_REPO:$COMMIT_SHA"
 
           echo "image=$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG" >> $GITHUB_OUTPUT
 
