@@ -50,6 +50,7 @@ jobs:
           repository: AmaliTech-Training-Academy/personal-finance-frontend
           ref: ${{ inputs.commit_sha }}
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          path: frontend-staging
 
       - name: Setup Node.js
         uses: actions/setup-node@v3
@@ -57,9 +58,11 @@ jobs:
           node-version: '18'
 
       - name: Install Dependencies
+        working-directory: frontend-staging
         run: npm install
 
       - name: Create Environment File
+        working-directory: frontend-staging
         run: |
           cat > src/environments/environment.ts << EOF
           export const environment = {
@@ -69,6 +72,7 @@ jobs:
           EOF
 
       - name: Build Application
+        working-directory: frontend-staging
         run: npm run build
 
       - name: Configure AWS credentials
@@ -79,6 +83,7 @@ jobs:
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Deploy to S3
+        working-directory: frontend-staging
         run: |
           aws s3 sync dist/personal-finance-frontend/ s3://${{ secrets.S3_BUCKET }}/ --delete
 
