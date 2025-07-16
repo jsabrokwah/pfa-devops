@@ -52,6 +52,15 @@ jobs:
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
           path: frontend
 
+      - name: Debug - List directories
+        run: |
+          echo "Current directory:"
+          pwd
+          echo "Contents:"
+          ls -la
+          echo "Frontend directory:"
+          ls -la frontend/ || echo "Frontend directory not found"
+
       - name: Setup Node.js
         uses: actions/setup-node@v3
         with:
