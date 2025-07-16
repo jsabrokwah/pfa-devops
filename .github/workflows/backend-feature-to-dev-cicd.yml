@@ -73,6 +73,8 @@ jobs:
       - name: Login to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v1
+        with:
+          mask-password: false
 
       - name: Debug Docker and environment
         run: |
@@ -113,6 +115,10 @@ jobs:
           # Tag with full ECR URI
           echo "Tagging for ECR..."
           sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+
+          # Get ECR credentials directly from AWS CLI
+          echo "Getting ECR credentials directly from AWS CLI"
+          aws ecr get-login-password --region ${{ secrets.AWS_REGION }} | sudo docker login --username AWS --password-stdin $CLEAN_REGISTRY
 
           # Push to ECR with correct tag
           echo "Pushing Docker image to ECR..."
