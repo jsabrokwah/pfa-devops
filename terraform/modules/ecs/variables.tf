@@ -28,10 +28,6 @@ variable "alb_security_group_id" {
   type        = string
 }
 
-variable "container_image" {
-  description = "Container image for ECS"
-  type        = string
-}
 
 variable "container_port" {
   description = "Container port"
