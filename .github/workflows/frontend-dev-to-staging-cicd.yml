@@ -85,7 +85,7 @@ jobs:
       - name: Deploy to S3
         working-directory: frontend
         run: |
-          aws s3 sync dist/ s3://${{ secrets.S3_BUCKET }}/ --delete
+          aws s3 sync dist/personal-finance-frontend/ s3://${{ secrets.S3_BUCKET }}/ --delete
 
   notify-slack:
     name: Notify Slack
