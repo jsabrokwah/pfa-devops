@@ -85,7 +85,8 @@ module "ecs" {
 module "s3" {
   source = "./modules/s3"
 
-  name_prefix = local.name_prefix
+  name_prefix        = local.name_prefix
+  ecs_task_role_arn  = module.ecs.task_role_arn
 
   tags = local.common_tags
 }
