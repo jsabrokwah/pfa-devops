@@ -70,11 +70,28 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
+      - name: Configure Docker with AWS Credentials
+        run: |
+          echo "Configuring Docker with AWS credentials"
+          mkdir -p ~/.aws
+          echo "[default]" > ~/.aws/credentials
+          echo "aws_access_key_id=${{ secrets.AWS_ACCESS_KEY_ID }}" >> ~/.aws/credentials
+          echo "aws_secret_access_key=${{ secrets.AWS_SECRET_ACCESS_KEY }}" >> ~/.aws/credentials
+          echo "region=${{ secrets.AWS_REGION }}" >> ~/.aws/credentials
+
       - name: Login to Amazon ECR
         id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v1
-        with:
-          mask-password: false
+        run: |
+          # Get ECR login token and store it
+          ECR_TOKEN=$(aws ecr get-login-password --region ${{ secrets.AWS_REGION }})
+          echo "::add-mask::$ECR_TOKEN"
+          
+          # Get the ECR registry URL
+          ECR_REGISTRY="${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com"
+          echo "ECR_REGISTRY=$ECR_REGISTRY" >> $GITHUB_OUTPUT
+          
+          # Login to Docker with the token
+          echo $ECR_TOKEN | sudo docker login --username AWS --password-stdin $ECR_REGISTRY
 
       - name: Debug Docker and environment
         run: |
@@ -87,7 +104,7 @@ jobs:
       - name: Build, tag, and push image to Amazon ECR
         id: build-image
         env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.ECR_REGISTRY }}
           ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
           IMAGE_TAG: latest
         run: |
@@ -115,10 +132,6 @@ jobs:
           # Tag with full ECR URI
           echo "Tagging for ECR..."
           sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
-
-          # Get ECR credentials directly from AWS CLI
-          echo "Getting ECR credentials directly from AWS CLI"
-          aws ecr get-login-password --region ${{ secrets.AWS_REGION }} | sudo docker login --username AWS --password-stdin $CLEAN_REGISTRY
 
           # Push to ECR with correct tag
           echo "Pushing Docker image to ECR..."
