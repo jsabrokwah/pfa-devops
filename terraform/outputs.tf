@@ -139,5 +139,25 @@ output "ecs_execution_role_arn" {
 output "aws_region" {
   description = "AWS region"
   value       = var.aws_region
+}
 
+# Frontend Hosting Outputs
+output "frontend_s3_bucket_name" {
+  description = "Name of the frontend S3 bucket"
+  value       = module.frontend.s3_bucket_name
+}
+
+output "frontend_cloudfront_distribution_id" {
+  description = "ID of the CloudFront distribution"
+  value       = module.frontend.cloudfront_distribution_id
+}
+
+output "frontend_cloudfront_domain_name" {
+  description = "Domain name of the CloudFront distribution"
+  value       = module.frontend.cloudfront_domain_name
+}
+
+output "frontend_website_url" {
+  description = "URL of the frontend website"
+  value       = module.frontend.website_url
 }

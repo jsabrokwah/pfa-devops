@@ -56,12 +56,6 @@ variable "db_password" {
   sensitive   = true
 }
 
-# ECS variables
-variable "container_image" {
-  description = "Container image for ECS"
-  type        = string
-  default     = "backend:latest"
-}
 
 variable "container_port" {
   description = "Container port"

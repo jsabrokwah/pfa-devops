@@ -67,7 +67,6 @@ module "ecs" {
   ecs_security_group_id = module.security_groups.ecs_security_group_id
   alb_security_group_id = module.security_groups.alb_security_group_id
 
-  container_image = var.container_image
   container_port  = var.container_port
   desired_count   = var.ecs_desired_count
   cpu             = var.ecs_cpu
@@ -85,6 +84,15 @@ module "ecs" {
 # S3 Module
 module "s3" {
   source = "./modules/s3"
+
+  name_prefix = local.name_prefix
+
+  tags = local.common_tags
+}
+
+# Frontend Hosting Module
+module "frontend" {
+  source = "./modules/frontend"
 
   name_prefix = local.name_prefix
 

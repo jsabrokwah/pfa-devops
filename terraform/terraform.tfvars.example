@@ -16,7 +16,6 @@ db_username      = "pfauser"
 db_password      = "your-secure-password-here"
 
 # ECS Configuration
-container_image    = "your-account-id.dkr.ecr.us-east-1.amazonaws.com/pfa-backend:latest"
 container_port     = 8080
 ecs_desired_count  = 2
 ecs_cpu           = 512
