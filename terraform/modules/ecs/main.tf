@@ -166,23 +166,55 @@ resource "aws_ecs_task_definition" "main" {
 
       environment = [
         {
-          name  = "DB_HOST"
-          value = var.db_host
+          name  = "SPRING_DATASOURCE_URL"
+          value = "jdbc:postgresql://${var.db_host}:5432/${var.db_name}?sslmode=disable"
         },
         {
-          name  = "DB_NAME"
-          value = var.db_name
-        },
-        {
-          name  = "DB_USERNAME"
+          name  = "SPRING_DATASOURCE_USERNAME"
           value = var.db_username
         },
         {
-          name  = "DB_PASSWORD"
+          name  = "SPRING_DATASOURCE_PASSWORD"
           value = var.db_password
         },
         {
-          name  = "S3_BUCKET"
+          name  = "JWT_SECRET"
+          value = var.jwt_secret
+        },
+        {
+          name  = "JWT_ACCESS_EXPIRATION"
+          value = var.jwt_access_expiration
+        },
+        {
+          name  = "JWT_REFRESH_EXPIRATION"
+          value = var.jwt_refresh_expiration
+        },
+        {
+          name  = "GOOGLE_USER"
+          value = var.google_user
+        },
+        {
+          name  = "GOOGLE_PASSWORD"
+          value = var.google_password
+        },
+        {
+          name  = "FRONTEND_URL"
+          value = var.frontend_url
+        },
+        {
+          name  = "SPRING_MAIL_TEST_CONNECTION"
+          value = var.spring_mail_test_connection
+        },
+        {
+          name  = "SPRING_DATA_REDIS_HOST"
+          value = var.redis_host
+        },
+        {
+          name  = "SPRING_DATA_REDIS_PORT"
+          value = var.redis_port
+        },
+        {
+          name  = "AWS_BUCKET_NAME"
           value = var.s3_bucket
         },
         {
@@ -196,11 +228,41 @@ resource "aws_ecs_task_definition" "main" {
         options = {
           awslogs-group         = aws_cloudwatch_log_group.ecs.name
           awslogs-region        = data.aws_region.current.name
-          awslogs-stream-prefix = "ecs"
+          awslogs-stream-prefix = "backend"
         }
       }
 
       essential = true
+    },
+    {
+      name  = "redis"
+      image = "public.ecr.aws/docker/library/redis:7.0-alpine"
+      
+      portMappings = [
+        {
+          containerPort = 6379
+          protocol      = "tcp"
+        }
+      ]
+
+      healthCheck = {
+        command = ["CMD-SHELL", "redis-cli ping || exit 1"]
+        interval = 30
+        timeout = 5
+        retries = 3
+        startPeriod = 60
+      }
+
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.ecs.name
+          awslogs-region        = data.aws_region.current.name
+          awslogs-stream-prefix = "redis"
+        }
+      }
+
+      essential = false
     }
   ])
 

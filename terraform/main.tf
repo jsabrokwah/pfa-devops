@@ -78,6 +78,17 @@ module "ecs" {
   db_password = var.db_password
   s3_bucket   = module.s3.bucket_name
 
+  # Application Environment Variables
+  jwt_secret                   = var.jwt_secret
+  jwt_access_expiration        = var.jwt_access_expiration
+  jwt_refresh_expiration       = var.jwt_refresh_expiration
+  google_user                  = var.google_user
+  google_password              = var.google_password
+  frontend_url                 = module.frontend.website_url
+  spring_mail_test_connection  = var.spring_mail_test_connection
+  redis_host                   = var.redis_host
+  redis_port                   = var.redis_port
+
   tags = local.common_tags
 }
 
