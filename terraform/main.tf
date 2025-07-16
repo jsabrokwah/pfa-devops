@@ -94,8 +94,7 @@ module "s3" {
 module "frontend" {
   source = "./modules/frontend"
 
-  name_prefix                       = local.name_prefix
-  static_assets_bucket_domain_name  = module.s3.bucket_domain_name
+  name_prefix = local.name_prefix
 
   tags = local.common_tags
 }

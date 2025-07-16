@@ -9,7 +9,3 @@ variable "tags" {
   default     = {}
 }
 
-variable "static_assets_bucket_domain_name" {
-  description = "Domain name of the static assets S3 bucket"
-  type        = string
-}
