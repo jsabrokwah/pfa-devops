@@ -41,8 +41,6 @@ on:
         required: false
       ECS_CLUSTER:
         required: false
-      ECS_TASK_DEFINITION:
-        required: false
       SLACK_WEBHOOK_URL:
         required: false
       PERSONAL_ACCESS_TOKEN:
