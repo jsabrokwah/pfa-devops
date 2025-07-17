@@ -40,7 +40,7 @@ on:
 jobs:
   build-and-deploy:
     name: Build and Deploy Frontend
-    runs-on: [self-hosted, frontend]
+    runs-on: self-hosted
     if: ${{ inputs.target_branch == 'staging' && inputs.repo_name == 'personal-finance-frontend' }}
 
     steps:
