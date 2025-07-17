@@ -139,3 +139,12 @@ module "monitoring" {
 
   tags = local.common_tags
 }
+
+# Artifact Store S3 Module
+module "artifact_store" {
+  source = "./modules/artifact-store"
+
+  name_prefix = local.name_prefix
+
+  tags = local.common_tags
+}
