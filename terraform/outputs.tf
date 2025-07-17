@@ -173,3 +173,19 @@ output "frontend_website_url" {
   description = "URL of the frontend website"
   value       = module.frontend.website_url
 }
+
+# Artifact Store Outputs
+output "artifact_store_bucket_name" {
+  description = "Name of the artifact store S3 bucket"
+  value       = module.artifact_store.bucket_name
+}
+
+output "artifact_store_bucket_arn" {
+  description = "ARN of the artifact store S3 bucket"
+  value       = module.artifact_store.bucket_arn
+}
+
+output "artifact_store_bucket_domain_name" {
+  description = "Domain name of the artifact store S3 bucket"
+  value       = module.artifact_store.bucket_domain_name
+}
