@@ -42,6 +42,8 @@ jobs:
     name: Test Frontend
     runs-on: self-hosted
     if: ${{ inputs.target_branch == 'dev' && inputs.repo_name == 'personal-finance-frontend' }}
+    outputs:
+      test_outcome: ${{ steps.set-outcome.outputs.test_outcome }}
 
     steps:
       - name: Checkout Frontend Repository
@@ -62,13 +64,24 @@ jobs:
 
       - name: Run Tests
         id: run-tests
+        continue-on-error: true
         run: npm run test -- --watch=false --browsers=ChromeHeadless
+      
+      - name: Set Test Outcome
+        id: set-outcome
+        if: always()
+        run: |
+          if [ "${{ steps.run-tests.outcome }}" == "success" ]; then
+            echo "test_outcome=success" >> $GITHUB_OUTPUT
+          else
+            echo "test_outcome=failure" >> $GITHUB_OUTPUT
+          fi
 
   build-and-deploy:
     name: Build and Deploy Frontend
     needs: test
     runs-on: self-hosted
-    if: ${{ inputs.target_branch == 'dev' && inputs.repo_name == 'personal-finance-frontend' }}
+    if: ${{ inputs.target_branch == 'dev' && inputs.repo_name == 'personal-finance-frontend' && needs.test.outputs.test_outcome == 'success' }}
 
     steps:
       - name: Checkout Frontend Repository
@@ -161,66 +174,11 @@ jobs:
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
-  notify-test-success:
-    name: Notify Test Success
-    needs: test
-    runs-on: self-hosted
-    if: ${{ needs.test.result == 'success' }}
-    steps:
-      - name: Send Slack Notification
-        uses: 8398a7/action-slack@v3
-        with:
-          status: custom
-          fields: repo,workflow,job,took
-          custom_payload: |
-            {
-              "text": ":white_check_mark: Frontend Tests PASSED",
-              "attachments": [
-                {
-                  "color": "good",
-                  "fields": [
-                    {
-                      "title": "PR Title",
-                      "value": "${{ inputs.pr_title }}",
-                      "short": false
-                    },
-                    {
-                      "title": "Author",
-                      "value": "${{ inputs.pr_author }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Branch",
-                      "value": "${{ inputs.target_branch }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Repository",
-                      "value": "${{ inputs.repo_name }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Commit",
-                      "value": "${{ inputs.commit_sha }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Message",
-                      "value": "Tests for ${{ inputs.repo_name }} on commit ${{ inputs.commit_sha }} were successful.",
-                      "short": false
-                    }
-                  ]
-                }
-              ]
-            }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-
   notify-test-failure:
     name: Notify Test Failure
     needs: test
     runs-on: self-hosted
-    if: ${{ needs.test.result == 'failure' }}
+    if: ${{ needs.test.outputs.test_outcome == 'failure' }}
     steps:
       - name: Send Slack Notification
         uses: 8398a7/action-slack@v3
