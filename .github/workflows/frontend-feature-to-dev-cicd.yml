@@ -65,9 +65,15 @@ jobs:
       - name: Run Tests
         id: run-tests
         continue-on-error: true
-        run: npm run test -- --watch=false --browsers=ChromeHeadless
+        run: |
+          # Run tests and capture output
+          OUTPUT=$(npm run test -- --watch=false --browsers=ChromeHeadless 2>&1) || {
+            # Save test output to a file
+            echo "$OUTPUT" > test_output.txt
+            exit 1
+          }
       
-      - name: Set Test Outcome
+      - name: Set Test Outcome and Capture Error
         id: set-outcome
         if: always()
         run: |
@@ -75,6 +81,14 @@ jobs:
             echo "test_outcome=success" >> $GITHUB_OUTPUT
           else
             echo "test_outcome=failure" >> $GITHUB_OUTPUT
+            # Get the error message, limit to last 1000 chars to avoid message size issues
+            ERROR_MSG=$(cat test_output.txt | tail -c 1000)
+            # Escape newlines and quotes for JSON
+            ERROR_MSG="${ERROR_MSG//"/\"}"
+            ERROR_MSG="${ERROR_MSG//$'\n'/\n}"
+            echo "error_message<<EOF" >> $GITHUB_OUTPUT
+            echo "$ERROR_MSG" >> $GITHUB_OUTPUT
+            echo "EOF" >> $GITHUB_OUTPUT
           fi
 
   build-and-deploy:
@@ -219,7 +233,12 @@ jobs:
                     },
                     {
                       "title": "Message",
-                      "value": "Tests for ${{ inputs.repo_name }} on commit ${{ inputs.commit_sha }} have failed. Please check the logs for details.",
+                      "value": "Tests for ${{ inputs.repo_name }} on commit ${{ inputs.commit_sha }} have failed.",
+                      "short": false
+                    },
+                    {
+                      "title": "Error Details",
+                      "value": "```${{ needs.test.outputs.error_message }}```",
                       "short": false
                     }
                   ]
