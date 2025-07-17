@@ -149,26 +149,43 @@ jobs:
           echo "Checking for dist directory:"
           find . -name "dist" -type d
           
-          # Look for any dist directory and deploy its contents
-          DIST_DIR=$(find . -name "dist" -type d | head -1)
-          if [ -n "$DIST_DIR" ]; then
-            echo "Found dist directory at: $DIST_DIR"
-            
-            # Check if there's a subdirectory with the app name
-            APP_DIR=$(find "$DIST_DIR" -maxdepth 1 -type d | grep -v "^$DIST_DIR$" | head -1)
-            
-            if [ -n "$APP_DIR" ]; then
-              echo "Found app directory at: $APP_DIR"
-              aws s3 sync "$APP_DIR/" s3://${{ secrets.S3_BUCKET }}/ --delete
-            else
-              echo "Using dist directory directly"
-              aws s3 sync "$DIST_DIR/" s3://${{ secrets.S3_BUCKET }}/ --delete
-            fi
+          # Check for the specific path first
+          if [ -d "dist/personal-finance-frontend/browser" ]; then
+            echo "Found dist/personal-finance-frontend/browser directory"
+            aws s3 sync "dist/personal-finance-frontend/browser/" s3://${{ secrets.S3_BUCKET }}/ --delete
+          elif [ -d "dist/browser" ]; then
+            echo "Found dist/browser directory"
+            aws s3 sync "dist/browser/" s3://${{ secrets.S3_BUCKET }}/ --delete
           else
-            echo "Error: dist directory not found"
-            echo "Available directories:"
-            ls -la
-            exit 1
+            echo "Specific paths not found, looking for any dist directory"
+            DIST_DIR=$(find . -name "dist" -type d | head -1)
+            
+            if [ -n "$DIST_DIR" ]; then
+              echo "Found dist directory at: $DIST_DIR"
+              
+              # Look for browser directory
+              BROWSER_DIR=$(find "$DIST_DIR" -name "browser" -type d | head -1)
+              if [ -n "$BROWSER_DIR" ]; then
+                echo "Found browser directory at: $BROWSER_DIR"
+                aws s3 sync "$BROWSER_DIR/" s3://${{ secrets.S3_BUCKET }}/ --delete
+              else
+                # Check if there's a subdirectory with the app name
+                APP_DIR=$(find "$DIST_DIR" -maxdepth 1 -type d | grep -v "^$DIST_DIR$" | head -1)
+                
+                if [ -n "$APP_DIR" ]; then
+                  echo "Found app directory at: $APP_DIR"
+                  aws s3 sync "$APP_DIR/" s3://${{ secrets.S3_BUCKET }}/ --delete
+                else
+                  echo "Using dist directory directly"
+                  aws s3 sync "$DIST_DIR/" s3://${{ secrets.S3_BUCKET }}/ --delete
+                fi
+              fi
+            else
+              echo "Error: dist directory not found"
+              echo "Available directories:"
+              ls -la
+              exit 1
+            fi
           fi
 
   notify-slack:
