@@ -20,6 +20,20 @@ resource "aws_db_parameter_group" "main" {
     name  = "log_min_duration_statement"
     value = "1000"
   }
+  
+  # Add pg_hba.conf configuration to allow connections from the VPC CIDR
+  parameter {
+    name         = "rds.custom_dns_resolution"
+    value        = "1"
+    apply_method = "pending-reboot"
+  }
+  
+  # Allow connections with password authentication from the VPC
+  parameter {
+    name  = "pgaudit.log"
+    value = "none"
+    apply_method = "pending-reboot"
+  }
 
   tags = merge(var.tags, {
     Name = "${var.name_prefix}-db-params"

@@ -56,12 +56,6 @@ variable "db_password" {
   sensitive   = true
 }
 
-# ECS variables
-variable "container_image" {
-  description = "Container image for ECS"
-  type        = string
-  default     = "backend:latest"
-}
 
 variable "container_port" {
   description = "Container port"
@@ -98,4 +92,52 @@ variable "key_name" {
   description = "EC2 Key Pair name"
   type        = string
   default     = null
+}
+
+# Application Environment Variables
+variable "jwt_secret" {
+  description = "JWT secret key"
+  type        = string
+  sensitive   = true
+}
+
+variable "jwt_access_expiration" {
+  description = "JWT access token expiration time"
+  type        = string
+  default     = "900000"
+}
+
+variable "jwt_refresh_expiration" {
+  description = "JWT refresh token expiration time"
+  type        = string
+  default     = "604800000"
+}
+
+variable "google_user" {
+  description = "Google user email"
+  type        = string
+}
+
+variable "google_password" {
+  description = "Google app password"
+  type        = string
+  sensitive   = true
+}
+
+variable "spring_mail_test_connection" {
+  description = "Spring mail test connection"
+  type        = string
+  default     = "false"
+}
+
+variable "redis_host" {
+  description = "Redis host"
+  type        = string
+  default     = "localhost"
+}
+
+variable "redis_port" {
+  description = "Redis port"
+  type        = string
+  default     = "6379"
 }
