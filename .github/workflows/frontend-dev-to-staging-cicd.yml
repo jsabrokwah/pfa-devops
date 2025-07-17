@@ -60,6 +60,8 @@ jobs:
           ls -la
           echo "Check if frontend-staging exists:"
           ls -la frontend-staging/ || echo "frontend-staging not found"
+          echo "Package.json location:"
+          find frontend-staging -name "package.json" -type f || echo "No package.json found"
 
       - name: Setup Node.js
         uses: actions/setup-node@v3
@@ -67,12 +69,18 @@ jobs:
           node-version: '18'
 
       - name: Install Dependencies
-        working-directory: frontend-staging
-        run: npm install
+        run: |
+          cd frontend-staging
+          echo "Current directory: $(pwd)"
+          echo "Directory contents:"
+          ls -la
+          npm install
 
       - name: Create Environment File
-        working-directory: frontend-staging
         run: |
+          cd frontend-staging
+          # Create environments directory if it doesn't exist
+          mkdir -p src/environments
           cat > src/environments/environment.ts << EOF
           export const environment = {
             production: true,
@@ -81,8 +89,9 @@ jobs:
           EOF
 
       - name: Build Application
-        working-directory: frontend-staging
-        run: npm run build
+        run: |
+          cd frontend-staging
+          npm run build
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v1
@@ -92,9 +101,24 @@ jobs:
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Deploy to S3
-        working-directory: frontend-staging
         run: |
-          aws s3 sync dist/personal-finance-frontend/ s3://${{ secrets.S3_BUCKET }}/ --delete
+          cd frontend-staging
+          echo "Checking for dist directory:"
+          find . -name "dist" -type d
+          
+          # Check if dist/personal-finance-frontend exists
+          if [ -d "dist/personal-finance-frontend" ]; then
+            echo "Found dist/personal-finance-frontend directory"
+            aws s3 sync dist/personal-finance-frontend/ s3://${{ secrets.S3_BUCKET }}/ --delete
+          elif [ -d "dist" ]; then
+            echo "Found dist directory"
+            aws s3 sync dist/ s3://${{ secrets.S3_BUCKET }}/ --delete
+          else
+            echo "Error: dist directory not found"
+            echo "Available directories:"
+            ls -la
+            exit 1
+          fi
 
   notify-slack:
     name: Notify Slack
