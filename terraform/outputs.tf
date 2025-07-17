@@ -98,6 +98,18 @@ output "s3_bucket_domain_name" {
   value       = module.s3.bucket_domain_name
 }
 
+output "s3_user_access_key" {
+  description = "Access key for S3 user"
+  value       = module.ecs.s3_user_access_key
+  sensitive = true
+}
+
+output "s3_user_secret_key" {
+  description = "Secret key for S3 user"
+  value       = module.ecs.s3_user_secret_key
+  sensitive = true
+}
+
 # Management Instance Outputs
 output "management_instance_id" {
   description = "ID of the management EC2 instance"

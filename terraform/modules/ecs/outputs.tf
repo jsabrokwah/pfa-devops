@@ -62,3 +62,15 @@ output "execution_role_arn" {
   description = "ARN of the ECS execution role"
   value       = aws_iam_role.ecs_task_execution.arn
 }
+
+output "s3_user_access_key" {
+  description = "Access key for S3 user"
+  value       = aws_iam_access_key.s3_user.id
+  sensitive   = true
+}
+
+output "s3_user_secret_key" {
+  description = "Secret key for S3 user"
+  value       = aws_iam_access_key.s3_user.secret
+  sensitive   = true
+}

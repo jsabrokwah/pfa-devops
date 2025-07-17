@@ -167,7 +167,7 @@ resource "aws_ecs_task_definition" "main" {
       environment = [
         {
           name  = "SPRING_DATASOURCE_URL"
-          value = "jdbc:postgresql://${var.db_host}:5432/${var.db_name}?sslmode=disable"
+          value = "jdbc:postgresql://${var.db_host}/${var.db_name}"
         },
         {
           name  = "SPRING_DATASOURCE_USERNAME"
@@ -220,6 +220,18 @@ resource "aws_ecs_task_definition" "main" {
         {
           name  = "AWS_DEFAULT_REGION"
           value = data.aws_region.current.name
+        },
+        {
+          name  = "AWS_REGION"
+          value = data.aws_region.current.name
+        },
+        {
+          name  = "AWS_ACCESS_KEY"
+          value = aws_iam_access_key.s3_user.id
+        },
+        {
+          name  = "AWS_SECRET_KEY"
+          value = aws_iam_access_key.s3_user.secret
         }
       ]
 
@@ -292,12 +304,12 @@ resource "aws_lb_target_group" "main" {
   health_check {
     enabled             = true
     healthy_threshold   = 2
-    interval            = 30
-    matcher             = "200"
+    interval            = 180
+    matcher             = "200-299"
     path                = "/actuator/health"
     port                = "traffic-port"
     protocol            = "HTTP"
-    timeout             = 5
+    timeout             = 120
     unhealthy_threshold = 2
   }
 
@@ -380,3 +392,32 @@ resource "aws_appautoscaling_policy" "ecs_policy_memory" {
 }
 
 data "aws_region" "current" {}
+
+# IAM User for S3 Access
+resource "aws_iam_user" "s3_user" {
+  name = "${var.name_prefix}-s3-user"
+  tags = var.tags
+}
+
+resource "aws_iam_access_key" "s3_user" {
+  user = aws_iam_user.s3_user.name
+}
+
+resource "aws_iam_user_policy" "s3_user" {
+  name = "${var.name_prefix}-s3-user-policy"
+  user = aws_iam_user.s3_user.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "s3:*"
+        Resource = [
+          "arn:aws:s3:::${var.s3_bucket}",
+          "arn:aws:s3:::${var.s3_bucket}/*"
+        ]
+      }
+    ]
+  })
+}

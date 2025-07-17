@@ -129,7 +129,7 @@ variable "spring_mail_test_connection" {
 variable "redis_host" {
   description = "Redis host"
   type        = string
-  default     = "localhost"
+  default     = "redis"
 }
 
 variable "redis_port" {
