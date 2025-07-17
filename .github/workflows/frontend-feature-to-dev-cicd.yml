@@ -38,8 +38,35 @@ on:
         required: true
 
 jobs:
+  test:
+    name: Test Frontend
+    runs-on: self-hosted
+    if: ${{ inputs.target_branch == 'dev' && inputs.repo_name == 'personal-finance-frontend' }}
+
+    steps:
+      - name: Checkout Frontend Repository
+        uses: actions/checkout@v3
+        with:
+          repository: AmaliTech-Training-Academy/personal-finance-frontend
+          ref: ${{ inputs.commit_sha }}
+          token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Tests
+        id: run-tests
+        run: npm run test -- --watch=false --browsers=ChromeHeadless
+
   build-and-deploy:
     name: Build and Deploy Frontend
+    needs: test
     runs-on: self-hosted
     if: ${{ inputs.target_branch == 'dev' && inputs.repo_name == 'personal-finance-frontend' }}
 
@@ -68,9 +95,6 @@ jobs:
             apiUrl: '${{ secrets.DEV_API_URL }}'
           };
           EOF
-
-      - name: Run Tests
-        run: npm run test -- --watch=false --browsers=ChromeHeadless
 
       - name: Build Application
         run: npm run build
@@ -137,6 +161,116 @@ jobs:
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
+  notify-test-success:
+    name: Notify Test Success
+    needs: test
+    runs-on: self-hosted
+    if: ${{ needs.test.result == 'success' }}
+    steps:
+      - name: Send Slack Notification
+        uses: 8398a7/action-slack@v3
+        with:
+          status: custom
+          fields: repo,workflow,job,took
+          custom_payload: |
+            {
+              "text": ":white_check_mark: Frontend Tests PASSED",
+              "attachments": [
+                {
+                  "color": "good",
+                  "fields": [
+                    {
+                      "title": "PR Title",
+                      "value": "${{ inputs.pr_title }}",
+                      "short": false
+                    },
+                    {
+                      "title": "Author",
+                      "value": "${{ inputs.pr_author }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Branch",
+                      "value": "${{ inputs.target_branch }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Repository",
+                      "value": "${{ inputs.repo_name }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Commit",
+                      "value": "${{ inputs.commit_sha }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Message",
+                      "value": "Tests for ${{ inputs.repo_name }} on commit ${{ inputs.commit_sha }} were successful.",
+                      "short": false
+                    }
+                  ]
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+  notify-test-failure:
+    name: Notify Test Failure
+    needs: test
+    runs-on: self-hosted
+    if: ${{ needs.test.result == 'failure' }}
+    steps:
+      - name: Send Slack Notification
+        uses: 8398a7/action-slack@v3
+        with:
+          status: custom
+          fields: repo,workflow,job,took
+          custom_payload: |
+            {
+              "text": ":x: Frontend Tests FAILED",
+              "attachments": [
+                {
+                  "color": "danger",
+                  "fields": [
+                    {
+                      "title": "PR Title",
+                      "value": "${{ inputs.pr_title }}",
+                      "short": false
+                    },
+                    {
+                      "title": "Author",
+                      "value": "${{ inputs.pr_author }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Branch",
+                      "value": "${{ inputs.target_branch }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Repository",
+                      "value": "${{ inputs.repo_name }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Commit",
+                      "value": "${{ inputs.commit_sha }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Message",
+                      "value": "Tests for ${{ inputs.repo_name }} on commit ${{ inputs.commit_sha }} have failed. Please check the logs for details.",
+                      "short": false
+                    }
+                  ]
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
   notify-slack-failure:
     name: Notify Slack of Failure
     needs: build-and-deploy
@@ -147,6 +281,7 @@ jobs:
         uses: 8398a7/action-slack@v3
         with:
           status: custom
+          fields: repo,workflow,job,took
           custom_payload: |
             {
               "text": ":x: Frontend Feature-to-Dev build and deployment FAILED",
