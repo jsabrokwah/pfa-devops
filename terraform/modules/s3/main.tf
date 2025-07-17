@@ -48,6 +48,23 @@ resource "aws_s3_bucket_policy" "static_assets" {
         Principal = "*"
         Action    = "s3:GetObject"
         Resource  = "${aws_s3_bucket.static_assets.arn}/*"
+      },
+      {
+        Sid       = "ECSFullAccess"
+        Effect    = "Allow"
+        Principal = {
+          AWS = var.ecs_task_role_arn
+        }
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:DeleteObject",
+          "s3:ListBucket"
+        ]
+        Resource = [
+          aws_s3_bucket.static_assets.arn,
+          "${aws_s3_bucket.static_assets.arn}/*"
+        ]
       }
     ]
   })
@@ -60,7 +77,7 @@ resource "aws_s3_bucket_cors_configuration" "static_assets" {
 
   cors_rule {
     allowed_headers = ["*"]
-    allowed_methods = ["GET", "PUT", "POST", "DELETE", "HEAD"]
+    allowed_methods = ["GET", "HEAD"]
     allowed_origins = ["*"]
     expose_headers  = ["ETag"]
     max_age_seconds = 3000

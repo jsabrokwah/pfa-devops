@@ -166,28 +166,72 @@ resource "aws_ecs_task_definition" "main" {
 
       environment = [
         {
-          name  = "DB_HOST"
-          value = var.db_host
+          name  = "SPRING_DATASOURCE_URL"
+          value = "jdbc:postgresql://${var.db_host}/${var.db_name}"
         },
         {
-          name  = "DB_NAME"
-          value = var.db_name
-        },
-        {
-          name  = "DB_USERNAME"
+          name  = "SPRING_DATASOURCE_USERNAME"
           value = var.db_username
         },
         {
-          name  = "DB_PASSWORD"
+          name  = "SPRING_DATASOURCE_PASSWORD"
           value = var.db_password
         },
         {
-          name  = "S3_BUCKET"
+          name  = "JWT_SECRET"
+          value = var.jwt_secret
+        },
+        {
+          name  = "JWT_ACCESS_EXPIRATION"
+          value = var.jwt_access_expiration
+        },
+        {
+          name  = "JWT_REFRESH_EXPIRATION"
+          value = var.jwt_refresh_expiration
+        },
+        {
+          name  = "GOOGLE_USER"
+          value = var.google_user
+        },
+        {
+          name  = "GOOGLE_PASSWORD"
+          value = var.google_password
+        },
+        {
+          name  = "FRONTEND_URL"
+          value = var.frontend_url
+        },
+        {
+          name  = "SPRING_MAIL_TEST_CONNECTION"
+          value = var.spring_mail_test_connection
+        },
+        {
+          name  = "SPRING_DATA_REDIS_HOST"
+          value = var.redis_host
+        },
+        {
+          name  = "SPRING_DATA_REDIS_PORT"
+          value = var.redis_port
+        },
+        {
+          name  = "AWS_BUCKET_NAME"
           value = var.s3_bucket
         },
         {
           name  = "AWS_DEFAULT_REGION"
           value = data.aws_region.current.name
+        },
+        {
+          name  = "AWS_REGION"
+          value = data.aws_region.current.name
+        },
+        {
+          name  = "AWS_ACCESS_KEY"
+          value = aws_iam_access_key.s3_user.id
+        },
+        {
+          name  = "AWS_SECRET_KEY"
+          value = aws_iam_access_key.s3_user.secret
         }
       ]
 
@@ -196,11 +240,41 @@ resource "aws_ecs_task_definition" "main" {
         options = {
           awslogs-group         = aws_cloudwatch_log_group.ecs.name
           awslogs-region        = data.aws_region.current.name
-          awslogs-stream-prefix = "ecs"
+          awslogs-stream-prefix = "backend"
         }
       }
 
       essential = true
+    },
+    {
+      name  = "redis"
+      image = "public.ecr.aws/docker/library/redis:7.0-alpine"
+      
+      portMappings = [
+        {
+          containerPort = 6379
+          protocol      = "tcp"
+        }
+      ]
+
+      healthCheck = {
+        command = ["CMD-SHELL", "redis-cli ping || exit 1"]
+        interval = 30
+        timeout = 5
+        retries = 3
+        startPeriod = 60
+      }
+
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.ecs.name
+          awslogs-region        = data.aws_region.current.name
+          awslogs-stream-prefix = "redis"
+        }
+      }
+
+      essential = false
     }
   ])
 
@@ -230,12 +304,12 @@ resource "aws_lb_target_group" "main" {
   health_check {
     enabled             = true
     healthy_threshold   = 2
-    interval            = 30
-    matcher             = "200"
+    interval            = 180
+    matcher             = "200-299"
     path                = "/actuator/health"
     port                = "traffic-port"
     protocol            = "HTTP"
-    timeout             = 5
+    timeout             = 120
     unhealthy_threshold = 2
   }
 
@@ -318,3 +392,32 @@ resource "aws_appautoscaling_policy" "ecs_policy_memory" {
 }
 
 data "aws_region" "current" {}
+
+# IAM User for S3 Access
+resource "aws_iam_user" "s3_user" {
+  name = "${var.name_prefix}-s3-user"
+  tags = var.tags
+}
+
+resource "aws_iam_access_key" "s3_user" {
+  user = aws_iam_user.s3_user.name
+}
+
+resource "aws_iam_user_policy" "s3_user" {
+  name = "${var.name_prefix}-s3-user-policy"
+  user = aws_iam_user.s3_user.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "s3:*"
+        Resource = [
+          "arn:aws:s3:::${var.s3_bucket}",
+          "arn:aws:s3:::${var.s3_bucket}/*"
+        ]
+      }
+    ]
+  })
+}
