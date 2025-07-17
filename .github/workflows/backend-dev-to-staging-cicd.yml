@@ -37,11 +37,9 @@ on:
         required: true
       ECR_REPOSITORY:
         required: true
-      ECS_SERVICE:
+      ECS_SERVICE_STAGING:
         required: false
-      ECS_CLUSTER:
-        required: false
-      ECS_TASK_DEFINITION:
+      ECS_CLUSTER_STAGING:
         required: false
       SLACK_WEBHOOK_URL:
         required: false
@@ -72,36 +70,86 @@ jobs:
 
       - name: Login to Amazon ECR
         id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v1
+        run: |
+          # Clean variables to remove any newlines or whitespace
+          ACCOUNT_ID=825765383386
+          REGION=$(echo "${{ secrets.AWS_REGION }}" | tr -d '\n\r')
+
+          # Get ECR password and construct registry URL
+          ECR_PASSWORD=$(aws ecr get-login-password --region $REGION)
+          ECR_REGISTRY="$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com"
+
+          echo "Using registry: $ECR_REGISTRY"
+          echo "$ECR_PASSWORD" | sudo docker login --username AWS --password-stdin "$ECR_REGISTRY"
+          echo "registry=$ECR_REGISTRY" >> $GITHUB_OUTPUT
+
+      - name: Debug Docker and environment
+        run: |
+          pwd
+          ls -la
+          echo "Checking for Dockerfile:"
+          find . -name "Dockerfile" -type f | sort
+          docker --version
 
       - name: Build, tag, and push image to Amazon ECR
         id: build-image
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
-          IMAGE_TAG: ${{ inputs.commit_sha }}
+          IMAGE_TAG: latest
         run: |
-          # Build the Docker image
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
-          docker tag $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:staging-latest
-          # Push both tags to ECR
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:staging-latest
-          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+          # Clean environment variables to remove any whitespace or newlines
+          CLEAN_REGISTRY=$(echo "$ECR_REGISTRY" | tr -d '\n\r')
+          CLEAN_REPO=$(echo "$ECR_REPOSITORY" | tr -d '\n\r')
+          CLEAN_TAG=$(echo "$IMAGE_TAG" | tr -d '\n\r')
+
+          echo "Registry: $CLEAN_REGISTRY"
+          echo "Image: $CLEAN_REPO:$CLEAN_TAG"
+          echo "Full URI: $CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+
+          # Make sure we're in a directory with a Dockerfile
+          if [ -f "Dockerfile" ]; then
+            echo "Found Dockerfile in current directory"
+          else
+            echo "ERROR: Dockerfile not found in current directory"
+            exit 1
+          fi
+
+          # Build the Docker image with name matching the task definition
+          echo "Building Docker image..."
+          sudo docker build -t "$CLEAN_REPO:$CLEAN_TAG" .
+
+          # Tag with full ECR URI
+          echo "Tagging for ECR..."
+          sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+
+          # Push to ECR with correct tag
+          echo "Pushing Docker image to ECR..."
+          sudo docker push "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+
+          # Also store the commit SHA as a tag for traceability
+          COMMIT_SHA=$(echo "${{ inputs.commit_sha }}" | tr -d '\n\r')
+          sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:$COMMIT_SHA"
+          sudo docker push "$CLEAN_REGISTRY/$CLEAN_REPO:$COMMIT_SHA"
+
+          # Add staging-latest tag for easy identification of staging environment images
+          echo "Tagging and pushing staging-latest..."
+          sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:staging-latest"
+          sudo docker push "$CLEAN_REGISTRY/$CLEAN_REPO:staging-latest"
+
+          echo "image=$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG" >> $GITHUB_OUTPUT
 
       # Update ECS Service
       - name: Update ECS Service
-        if: ${{ inputs.enable_ecs_deploy }}
         env:
-          ECS_SERVICE: ${{ secrets.ECS_SERVICE }}
-          ECS_CLUSTER: ${{ secrets.ECS_CLUSTER }}
+          ECS_SERVICE: ${{ secrets.ECS_SERVICE_STAGING }}
+          ECS_CLUSTER: ${{ secrets.ECS_CLUSTER_STAGING }}
         run: |
           aws ecs update-service \
             --service $ECS_SERVICE \
             --cluster $ECS_CLUSTER \
             --desired-count 1 \
             --force-new-deployment
-
 
   notify-slack:
     name: Notify Slack
