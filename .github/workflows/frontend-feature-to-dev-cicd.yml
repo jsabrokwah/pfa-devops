@@ -96,6 +96,9 @@ jobs:
     needs: test
     runs-on: self-hosted
     if: ${{ inputs.target_branch == 'dev' && inputs.repo_name == 'personal-finance-frontend' && needs.test.outputs.test_outcome == 'success' }}
+    outputs:
+      build_outcome: ${{ steps.set-build-outcome.outputs.build_outcome }}
+      build_error: ${{ steps.set-build-outcome.outputs.build_error }}
 
     steps:
       - name: Checkout Frontend Repository
@@ -124,7 +127,34 @@ jobs:
           EOF
 
       - name: Build Application
-        run: npm run build
+        id: build-app
+        continue-on-error: true
+        run: |
+          # Run build and capture output
+          npm run build > build_output.txt 2>&1 || true
+          
+      - name: Set Build Outcome
+        id: set-build-outcome
+        if: always()
+        run: |
+          if [ "${{ steps.build-app.outcome }}" == "success" ]; then
+            echo "build_outcome=success" >> $GITHUB_OUTPUT
+          else
+            echo "build_outcome=failure" >> $GITHUB_OUTPUT
+            
+            # Get the error message, limit to last 1500 chars to avoid message size issues
+            if [ -f build_output.txt ]; then
+              ERROR_MSG=$(tail -c 1500 build_output.txt)
+              
+              # Use GitHub's special delimiter syntax for multiline outputs
+              echo "build_error<<EOF" >> $GITHUB_OUTPUT 
+              echo "$ERROR_MSG" >> $GITHUB_OUTPUT
+              echo "EOF" >> $GITHUB_OUTPUT
+            else
+              echo "build_error=Build failed but no output was captured" >> $GITHUB_OUTPUT
+            fi
+            exit 1
+          fi
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v1
@@ -248,6 +278,61 @@ jobs:
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
+  notify-build-failure:
+    name: Notify Build Failure
+    needs: build-and-deploy
+    runs-on: self-hosted
+    if: ${{ always() && needs.build-and-deploy.outputs.build_outcome == 'failure' }}
+    steps:
+      - name: Send Slack Notification
+        uses: 8398a7/action-slack@v3
+        with:
+          status: custom
+          fields: repo,workflow,job,took
+          custom_payload: |
+            {
+              "text": ":warning: Frontend Build FAILED",
+              "attachments": [
+                {
+                  "color": "danger",
+                  "fields": [
+                    {
+                      "title": "PR Title",
+                      "value": "${{ inputs.pr_title }}",
+                      "short": false
+                    },
+                    {
+                      "title": "Author",
+                      "value": "${{ inputs.pr_author }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Branch",
+                      "value": "${{ inputs.target_branch }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Repository",
+                      "value": "${{ inputs.repo_name }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Commit",
+                      "value": "${{ inputs.commit_sha }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Error Details",
+                      "value": "```${{ needs.build-and-deploy.outputs.build_error }}```",
+                      "short": false
+                    }
+                  ]
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          
   notify-slack-failure:
     name: Notify Slack of Failure
     needs: build-and-deploy
