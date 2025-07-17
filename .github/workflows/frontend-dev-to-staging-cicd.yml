@@ -51,6 +51,14 @@ jobs:
           ref: ${{ inputs.commit_sha }}
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
           path: frontend-staging
+          fetch-depth: 0
+      
+      - name: Debug - Check repository contents
+        run: |
+          echo "Checking repository structure:"
+          ls -la AmaliTech-Training-Academy/personal-finance-frontend || echo "Direct repo access failed"
+          echo "Checking what was actually cloned:"
+          find frontend-staging -type f -name "*.json" || echo "No JSON files found"
 
       - name: Debug - Check directories
         run: |
