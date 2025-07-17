@@ -75,12 +75,12 @@ jobs:
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
       AWS_REGION: ${{ secrets.AWS_REGION }}
       ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
-      ECS_SERVICE: ${{ secrets.ECS_SERVICE }}
-      ECS_CLUSTER: ${{ secrets.ECS_CLUSTER }}
-      ECS_TASK_DEFINITION: ${{ secrets.ECS_TASK_DEFINITION }}
+      ECS_SERVICE_STAGING: ${{ secrets.ECS_SERVICE_STAGING }}
+      ECS_CLUSTER_STAGING: ${{ secrets.ECS_CLUSTER_STAGING }}
+      ECS_TASK_DEFINITION: ${{ secrets.ECS_TASK_DEFINITION_STAGING }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
       PERSONAL_ACCESS_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
-  
+
   # CI/CD job for backend when merged to staging
   build-backend-staging:
     needs: notify-backend-dev-to-staging-merged
@@ -99,12 +99,10 @@ jobs:
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
       AWS_REGION: ${{ secrets.AWS_REGION }}
       ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
-      ECS_SERVICE: ${{ secrets.ECS_SERVICE }}
-      ECS_CLUSTER: ${{ secrets.ECS_CLUSTER }}
-      ECS_TASK_DEFINITION: ${{ secrets.ECS_TASK_DEFINITION }}
+      ECS_SERVICE_STAGING: ${{ secrets.ECS_SERVICE_STAGING }}
+      ECS_CLUSTER_STAGING: ${{ secrets.ECS_CLUSTER_STAGING }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
       PERSONAL_ACCESS_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
-
 
   # CI/CD job for frontend when merged to dev
   build-frontend-dev:
