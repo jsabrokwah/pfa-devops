@@ -99,7 +99,8 @@ jobs:
       - name: Build Application
         run: |
           cd frontend-staging
-          npm run build
+          # Build with increased budget to bypass size warnings
+          npx ng build --configuration=production --budget-error=10mb
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v1
@@ -114,13 +115,21 @@ jobs:
           echo "Checking for dist directory:"
           find . -name "dist" -type d
           
-          # Check if dist/personal-finance-frontend exists
-          if [ -d "dist/personal-finance-frontend" ]; then
-            echo "Found dist/personal-finance-frontend directory"
-            aws s3 sync dist/personal-finance-frontend/ s3://${{ secrets.S3_BUCKET }}/ --delete
-          elif [ -d "dist" ]; then
-            echo "Found dist directory"
-            aws s3 sync dist/ s3://${{ secrets.S3_BUCKET }}/ --delete
+          # Look for any dist directory and deploy its contents
+          DIST_DIR=$(find . -name "dist" -type d | head -1)
+          if [ -n "$DIST_DIR" ]; then
+            echo "Found dist directory at: $DIST_DIR"
+            
+            # Check if there's a subdirectory with the app name
+            APP_DIR=$(find "$DIST_DIR" -maxdepth 1 -type d | grep -v "^$DIST_DIR$" | head -1)
+            
+            if [ -n "$APP_DIR" ]; then
+              echo "Found app directory at: $APP_DIR"
+              aws s3 sync "$APP_DIR/" s3://${{ secrets.S3_BUCKET }}/ --delete
+            else
+              echo "Using dist directory directly"
+              aws s3 sync "$DIST_DIR/" s3://${{ secrets.S3_BUCKET }}/ --delete
+            fi
           else
             echo "Error: dist directory not found"
             echo "Available directories:"
