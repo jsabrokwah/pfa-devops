@@ -75,3 +75,54 @@ To use these workflows, ensure the following secrets are configured in your GitH
 1. Create a new reusable workflow in this repository (e.g., `deployment.yml`)
 2. Add new event types to the repository_dispatch trigger in the workflow dispatcher
 3. Add handler jobs with event-specific conditions
+
+## Security Scanning and Notifications
+
+### Trivy Security Scanning
+
+The CI/CD workflows include Trivy security scanning at two critical stages:
+
+1. **Repository Scan**: Runs after code checkout to detect vulnerabilities in dependencies and code
+   - Configured to identify HIGH and CRITICAL vulnerabilities
+   - Runs as a separate job with dedicated outputs
+
+2. **Docker Image Scan**: Runs after image build to detect vulnerabilities in the final container
+   - Scans the built Docker image before deployment
+   - Captures detailed vulnerability reports
+
+### Environment-Specific Security Gates
+
+- **Feature → Dev Pipeline**: 
+  - Security scans are configured as warnings only
+  - Deployment proceeds even if vulnerabilities are detected
+  - Team is notified via Slack but pipeline continues
+
+- **Dev → Staging Pipeline**:
+  - Security scans are strict gates
+  - Pipeline fails if HIGH or CRITICAL vulnerabilities are detected
+  - Deployment is blocked until security issues are resolved
+
+### Slack Notifications
+
+The workflows use the official Slack GitHub Action (`slackapi/slack-github-action@v2.1.1`) for notifications:
+
+- **Security Scan Notifications**: Alert the team when security vulnerabilities are found
+  - Include PR details, commit information, and links to full scan reports
+  - Use different icons and messaging based on severity and environment
+
+- **Build and Deployment Notifications**: Inform the team about build and deployment status
+  - Success notifications for completed deployments
+  - Failure notifications with detailed error information
+
+### Adding Custom Security Policies
+
+To customize security scanning:
+
+1. Modify the Trivy scan severity levels in the workflow files:
+   ```yaml
+   trivy fs --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed .
+   ```
+
+2. Adjust the notification messaging in the Slack payload sections
+
+3. Change the conditional logic for deployment jobs to implement different security gates

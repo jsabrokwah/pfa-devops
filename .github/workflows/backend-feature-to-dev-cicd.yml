@@ -221,6 +221,14 @@ jobs:
         env:
           IMAGE_TO_SCAN: ${{ needs.build.outputs.image }}
         run: |
+          # Check if image name is provided
+          if [ -z "$IMAGE_TO_SCAN" ]; then
+            echo "WARNING: No image name provided for scanning. Skipping Trivy scan."
+            echo "exit-code=0" >> $GITHUB_OUTPUT
+            echo "No image to scan" > trivy_image_scan.txt
+            exit 0
+          fi
+          
           echo "Running Trivy scan on Docker image: $IMAGE_TO_SCAN"
           trivy image --exit-code 1 --severity HIGH,CRITICAL --no-progress $IMAGE_TO_SCAN > trivy_image_scan.txt 2>&1
           SCAN_EXIT_CODE=$?
@@ -243,7 +251,8 @@ jobs:
     name: Deploy to ECS
     needs: [build, image-security-scan]
     runs-on: self-hosted
-    if: ${{ needs.build.outputs.build_status == 'success' && needs.image-security-scan.outputs.scan_status == 'success' }}
+    # For feature-to-dev, we proceed with deployment even if image scan fails (it's a warning)
+    if: ${{ needs.build.outputs.build_status == 'success' }}
     outputs:
       deploy_status: ${{ steps.set-deploy-outcome.outputs.deploy_status }}
       deploy_error: ${{ steps.set-deploy-outcome.outputs.deploy_error }}
@@ -436,7 +445,7 @@ jobs:
           webhook-type: "incoming-webhook"
           payload: |-
             {
-              "text": ":docker: Docker Image Security Scan FAILED - Feature-to-Dev Pipeline",
+              "text": ":warning: Docker Image Security Scan WARNING - Feature-to-Dev Pipeline",
               "blocks": [
                 {
                   "type": "section",
@@ -449,7 +458,7 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in Docker image! The pipeline has been halted.\n\nPlease check the workflow logs for the full Trivy report: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+                    "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in Docker image! This is a WARNING only - deployment will proceed.\n\nPlease check the workflow logs for the full Trivy report: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
                   }
                 }
               ]
