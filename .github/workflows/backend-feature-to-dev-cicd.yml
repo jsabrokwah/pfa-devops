@@ -141,7 +141,7 @@ jobs:
 
             echo "image=$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG" >> $GITHUB_OUTPUT
           } > build_output.txt 2>&1
-          
+
       - name: Set Build Outcome
         id: set-build-outcome
         if: always()
@@ -382,62 +382,6 @@ jobs:
                     {
                       "title": "Message",
                       "value": "Build and deployment for ${{ inputs.repo_name }} on commit ${{ inputs.commit_sha }} was successful.",
-                      "short": false
-                    }
-                  ]
-                }
-              ]
-            }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-
-  notify-workflow-failure:
-    name: Notify Workflow Failure
-    runs-on: self-hosted
-    if: ${{ failure() }}
-    needs:
-      [build, deploy, notify-build-failure, notify-deploy-failure, notify-slack]
-    steps:
-      - name: Send Slack Notification
-        uses: 8398a7/action-slack@v3
-        with:
-          status: custom
-          fields: repo,workflow,job,took
-          custom_payload: |
-            {
-              "text": ":x: Feature-to-Dev workflow encountered an unexpected error",
-              "attachments": [
-                {
-                  "color": "danger",
-                  "fields": [
-                    {
-                      "title": "PR Title",
-                      "value": "${{ inputs.pr_title }}",
-                      "short": false
-                    },
-                    {
-                      "title": "Author",
-                      "value": "${{ inputs.pr_author }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Branch",
-                      "value": "${{ inputs.target_branch }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Repository",
-                      "value": "${{ inputs.repo_name }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Commit",
-                      "value": "${{ inputs.commit_sha }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Message",
-                      "value": "An unexpected error occurred in the workflow. Please check the GitHub Actions logs for details.",
                       "short": false
                     }
                   ]
