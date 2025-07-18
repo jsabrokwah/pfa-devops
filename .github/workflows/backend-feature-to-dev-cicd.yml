@@ -13,15 +13,12 @@ on:
         required: true
         type: string
       target_branch:
-        description: "Target branch of the deployment"
         required: true
         type: string
       repo_name:
-        description: "Name of the repository"
         required: true
         type: string
       commit_sha:
-        description: "Commit SHA to build"
         required: true
         type: string
       enable_ecs_deploy:
@@ -50,12 +47,10 @@ jobs:
   repo-security-scan:
     name: Repository Security Scan
     runs-on: self-hosted
-    # Only run if the workflow is triggered by merging feature to dev
     if: ${{ inputs.target_branch == 'dev' && inputs.repo_name == 'personal-finance-backend' }}
     outputs:
       status: ${{ steps.set-outcome.outputs.status }}
       error_details: ${{ steps.set-outcome.outputs.error_details }}
-
     steps:
       - name: Checkout Backend Repository
         uses: actions/checkout@v3
@@ -68,16 +63,8 @@ jobs:
         id: trivy-scan
         continue-on-error: true
         run: |
-          echo "Running Trivy repository scan..."
           trivy fs --exit-code 1 --severity HIGH,CRITICAL --no-progress . > trivy_repo_scan.txt 2>&1
-          SCAN_EXIT_CODE=$?
-          echo "exit-code=$SCAN_EXIT_CODE" >> $GITHUB_OUTPUT
-          if [ "$SCAN_EXIT_CODE" != "0" ]; then
-            echo "Security vulnerabilities found in repository scan!"
-            cat trivy_repo_scan.txt
-          else
-            echo "No HIGH or CRITICAL security vulnerabilities found in repository."
-          fi
+          echo "exit-code=$?" >> $GITHUB_OUTPUT
 
       - name: Set Job Outcome
         id: set-outcome
@@ -86,22 +73,19 @@ jobs:
             echo "status=success" >> $GITHUB_OUTPUT
           else
             echo "status=failure" >> $GITHUB_OUTPUT
-            # Escape the Trivy report for JSON
             ESCAPED=$(cat trivy_repo_scan.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read())[1:-1])')
-            echo "report=$ESCAPED" >> $GITHUB_OUTPUT
+            echo "error_details=$ESCAPED" >> $GITHUB_OUTPUT
           fi
 
   build:
     name: Build Docker Image
     needs: repo-security-scan
     runs-on: self-hosted
-    # Only run if the workflow is triggered by merging feature to dev
     if: ${{ always() && inputs.target_branch == 'dev' && inputs.repo_name == 'personal-finance-backend' }}
     outputs:
       build_status: ${{ steps.set-build-outcome.outputs.build_status }}
       build_error: ${{ steps.set-build-outcome.outputs.build_error }}
       image: ${{ steps.build-image.outputs.image }}
-
     steps:
       - name: Checkout Backend Repository
         uses: actions/checkout@v3
@@ -120,74 +104,38 @@ jobs:
       - name: Login to Amazon ECR
         id: login-ecr
         run: |
-          # Clean variables to remove any newlines or whitespace
           ACCOUNT_ID=825765383386
           REGION=$(echo "${{ secrets.AWS_REGION }}" | tr -d '\n\r')
-
-          # Get ECR password and construct registry URL
           ECR_PASSWORD=$(aws ecr get-login-password --region $REGION)
           ECR_REGISTRY="$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com"
-
-          echo "Using registry: $ECR_REGISTRY"
           echo "$ECR_PASSWORD" | sudo docker login --username AWS --password-stdin "$ECR_REGISTRY"
           echo "registry=$ECR_REGISTRY" >> $GITHUB_OUTPUT
-
-      - name: Debug Docker and environment
-        run: |
-          pwd
-          ls -la
-          echo "Checking for Dockerfile:"
-          find . -name "Dockerfile" -type f | sort
-          docker --version
 
       - name: Build, tag, and push image to Amazon ECR
         id: build-image
         continue-on-error: true
         env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
           IMAGE_TAG: latest
+          ACCOUNT_ID: 825765383386
+          REGION: ${{ secrets.AWS_REGION }}
+          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
         run: |
-          # Store variables for later use outside the redirected block
-          CLEAN_REGISTRY=$(echo "$ECR_REGISTRY" | tr -d '\n\r')
-          CLEAN_REPO=$(echo "$ECR_REPOSITORY" | tr -d '\n\r')
-          CLEAN_TAG=$(echo "$IMAGE_TAG" | tr -d '\n\r')
-          FULL_IMAGE="$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+          REGION_CLEAN=$(echo "$REGION" | tr -d '\n\r')
+          ECR_REGISTRY="$ACCOUNT_ID.dkr.ecr.$REGION_CLEAN.amazonaws.com"
+          REPO_CLEAN=$(echo "$ECR_REPOSITORY" | tr -d '\n\r')
+          TAG_CLEAN=$(echo "$IMAGE_TAG" | tr -d '\n\r')
+          FULL_IMAGE="$ECR_REGISTRY/$REPO_CLEAN:$TAG_CLEAN"
+          COMMIT_TAG="${{ inputs.commit_sha }}"
+          echo "FULL_IMAGE=$FULL_IMAGE" >> "$GITHUB_ENV"
 
-          # Redirect output to file for error capture
           {
-            # Clean environment variables to remove any whitespace or newlines
-            echo "Registry: $CLEAN_REGISTRY"
-            echo "Image: $CLEAN_REPO:$CLEAN_TAG"
-            echo "Full URI: $FULL_IMAGE"
-
-            # Make sure we're in a directory with a Dockerfile
-            if [ -f "Dockerfile" ]; then
-              echo "Found Dockerfile in current directory"
-            else
-              echo "ERROR: Dockerfile not found in current directory"
-              exit 1
-            fi
-
-            # Build the Docker image with name matching the task definition
-            echo "Building Docker image..."
-            sudo docker build -t "$CLEAN_REPO:$CLEAN_TAG" .
-
-            # Tag with full ECR URI
-            echo "Tagging for ECR..."
-            sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$FULL_IMAGE"
-
-            # Push to ECR with correct tag
-            echo "Pushing Docker image to ECR..."
+            sudo docker build -t "$REPO_CLEAN:$TAG_CLEAN" .
+            sudo docker tag "$REPO_CLEAN:$TAG_CLEAN" "$FULL_IMAGE"
             sudo docker push "$FULL_IMAGE"
+            sudo docker tag "$REPO_CLEAN:$TAG_CLEAN" "$ECR_REGISTRY/$REPO_CLEAN:$COMMIT_TAG"
+            sudo docker push "$ECR_REGISTRY/$REPO_CLEAN:$COMMIT_TAG"
+          } > build_output.txt 2>&1 || true
 
-            # Also store the commit SHA as a tag for traceability
-            COMMIT_SHA=$(echo "${{ inputs.commit_sha }}" | tr -d '\n\r')
-            sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:$COMMIT_SHA"
-            sudo docker push "$CLEAN_REGISTRY/$CLEAN_REPO:$COMMIT_SHA"
-          } > build_output.txt 2>&1
-
-          # Set the output outside the redirected block
           echo "image=$FULL_IMAGE" >> $GITHUB_OUTPUT
 
       - name: Set Build Outcome
@@ -196,13 +144,11 @@ jobs:
         run: |
           if [ "${{ steps.build-image.outcome }}" == "success" ]; then
             echo "build_status=success" >> $GITHUB_OUTPUT
-            echo "Build completed successfully"
           else
             echo "build_status=failure" >> $GITHUB_OUTPUT
             echo "build_error<<EOF" >> $GITHUB_OUTPUT
-            echo "${{ steps.build-image.outputs.error }}" >> $GITHUB_OUTPUT
+            tail -n 30 build_output.txt >> $GITHUB_OUTPUT
             echo "EOF" >> $GITHUB_OUTPUT
-            echo "Build failed"
           fi
 
   image-security-scan:
@@ -213,7 +159,6 @@ jobs:
     outputs:
       scan_status: ${{ steps.set-scan-outcome.outputs.scan_status }}
       report: ${{ steps.set-scan-outcome.outputs.report }}
-
     steps:
       - name: Run Trivy Image Scan
         id: trivy-image-scan
@@ -221,18 +166,12 @@ jobs:
         env:
           IMAGE_TO_SCAN: ${{ needs.build.outputs.image }}
         run: |
-          # Check if image name is provided
           if [ -z "$IMAGE_TO_SCAN" ]; then
-            echo "WARNING: No image name provided for scanning. Skipping Trivy scan."
             echo "exit-code=0" >> $GITHUB_OUTPUT
-            echo "No image to scan" > trivy_image_scan.txt
             exit 0
           fi
-          
-          echo "Running Trivy scan on Docker image: $IMAGE_TO_SCAN"
           trivy image --exit-code 1 --severity HIGH,CRITICAL --no-progress $IMAGE_TO_SCAN > trivy_image_scan.txt 2>&1
-          SCAN_EXIT_CODE=$?
-          echo "exit-code=$SCAN_EXIT_CODE" >> $GITHUB_OUTPUT
+          echo "exit-code=$?" >> $GITHUB_OUTPUT
 
       - name: Set Scan Outcome
         id: set-scan-outcome
@@ -242,7 +181,6 @@ jobs:
             echo "scan_status=success" >> $GITHUB_OUTPUT
           else
             echo "scan_status=failure" >> $GITHUB_OUTPUT
-            # Escape the Trivy report for JSON
             ESCAPED=$(cat trivy_image_scan.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read())[1:-1])')
             echo "report=$ESCAPED" >> $GITHUB_OUTPUT
           fi
@@ -251,12 +189,10 @@ jobs:
     name: Deploy to ECS
     needs: [build, image-security-scan]
     runs-on: self-hosted
-    # For feature-to-dev, we proceed with deployment even if image scan fails (it's a warning)
     if: ${{ needs.build.outputs.build_status == 'success' }}
     outputs:
       deploy_status: ${{ steps.set-deploy-outcome.outputs.deploy_status }}
       deploy_error: ${{ steps.set-deploy-outcome.outputs.deploy_error }}
-
     steps:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v1
@@ -273,19 +209,14 @@ jobs:
           ECS_CLUSTER: ${{ secrets.ECS_CLUSTER }}
         run: |
           {
-            echo "Starting ECS service update..."
             aws ecs update-service \
               --service $ECS_SERVICE \
               --cluster $ECS_CLUSTER \
               --desired-count 1 \
               --force-new-deployment
-            
-            echo "Waiting for ECS service to stabilize..."
             aws ecs wait services-stable \
               --service $ECS_SERVICE \
               --cluster $ECS_CLUSTER
-              
-            echo "ECS service update completed successfully!"
           } > deploy_output.txt 2>&1
 
       - name: Set Deploy Outcome
@@ -296,18 +227,10 @@ jobs:
             echo "deploy_status=success" >> $GITHUB_OUTPUT
           else
             echo "deploy_status=failure" >> $GITHUB_OUTPUT
-            
-            # Get the error message, limit to last 1500 chars to avoid message size issues
-            if [ -f deploy_output.txt ]; then
-              ERROR_MSG=$(tail -c 1500 deploy_output.txt)
-              
-              # Use GitHub's special delimiter syntax for multiline outputs
-              echo "deploy_error<<EOF" >> $GITHUB_OUTPUT 
-              echo "$ERROR_MSG" >> $GITHUB_OUTPUT
-              echo "EOF" >> $GITHUB_OUTPUT
-            else
-              echo "deploy_error=Deployment failed but no output was captured" >> $GITHUB_OUTPUT
-            fi
+            ERROR_MSG=$(tail -c 1500 deploy_output.txt || echo "No output")
+            echo "deploy_error<<EOF" >> $GITHUB_OUTPUT
+            echo "$ERROR_MSG" >> $GITHUB_OUTPUT
+            echo "EOF" >> $GITHUB_OUTPUT
           fi
 
   notify-repo-scan-failure:
@@ -316,51 +239,6 @@ jobs:
     runs-on: self-hosted
     if: ${{ needs.repo-security-scan.outputs.status == 'failure' }}
     steps:
-      - name: Create security error message file
-        run: |
-          cat << EOF > security_error_message.json
-          {
-            "text": ":shield: Repository Security Scan FAILED",
-            "attachments": [
-              {
-                "color": "danger",
-                "fields": [
-                  {
-                    "title": "PR Title",
-                    "value": "${{ inputs.pr_title }}",
-                    "short": false
-                  },
-                  {
-                    "title": "Author",
-                    "value": "${{ inputs.pr_author }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Branch",
-                    "value": "${{ inputs.target_branch }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Repository",
-                    "value": "${{ inputs.repo_name }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Commit",
-                    "value": "${{ inputs.commit_sha }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Security Issue Details",
-                    "value": "HIGH or CRITICAL security vulnerabilities detected in code repository! The pipeline has been halted. Please check the workflow logs for details.",
-                    "short": false
-                  }
-                ]
-              }
-            ]
-          }
-          EOF
-
       - name: Send Slack Notification
         uses: slackapi/slack-github-action@v2.1.1
         with:
@@ -368,20 +246,13 @@ jobs:
           webhook-type: "incoming-webhook"
           payload: |-
             {
-              "text": ":shield: Repository Security Scan FAILED - Feature-to-Dev Pipeline",
+              "text": ":shield: Repository Security Scan FAILED",
               "blocks": [
                 {
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*PR Title*: ${{ inputs.pr_title }}\n*Author*: ${{ inputs.pr_author }}\n*Branch*: ${{ inputs.target_branch }}\n*Repository*: ${{ inputs.repo_name }}\n*Commit*: ${{ inputs.commit_sha }}"
-                  }
-                },
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in code repository! The pipeline has been halted.\n\nPlease check the workflow logs for the full Trivy report: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+                    "text": "*PR Title*: ${{ inputs.pr_title }}\n*Author*: ${{ inputs.pr_author }}\n*Branch*: ${{ inputs.target_branch }}\n*Repository*: ${{ inputs.repo_name }}\n*Commit*: ${{ inputs.commit_sha }}\n\nHIGH/CRITICAL vulnerabilities found. Check logs for details."
                   }
                 }
               ]
@@ -393,51 +264,6 @@ jobs:
     runs-on: self-hosted
     if: ${{ needs.image-security-scan.outputs.scan_status == 'failure' }}
     steps:
-      - name: Create security error message file
-        run: |
-          cat << EOF > image_security_error_message.json
-          {
-            "text": ":docker: Docker Image Security Scan FAILED",
-            "attachments": [
-              {
-                "color": "danger",
-                "fields": [
-                  {
-                    "title": "PR Title",
-                    "value": "${{ inputs.pr_title }}",
-                    "short": false
-                  },
-                  {
-                    "title": "Author",
-                    "value": "${{ inputs.pr_author }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Branch",
-                    "value": "${{ inputs.target_branch }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Repository",
-                    "value": "${{ inputs.repo_name }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Commit",
-                    "value": "${{ inputs.commit_sha }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Security Issue Details",
-                    "value": "HIGH or CRITICAL security vulnerabilities detected in Docker image! The pipeline has been halted. Please check the workflow logs for details.",
-                    "short": false
-                  }
-                ]
-              }
-            ]
-          }
-          EOF
-
       - name: Send Slack Notification
         uses: slackapi/slack-github-action@v2.1.1
         with:
@@ -445,20 +271,13 @@ jobs:
           webhook-type: "incoming-webhook"
           payload: |-
             {
-              "text": ":warning: Docker Image Security Scan WARNING - Feature-to-Dev Pipeline",
+              "text": ":warning: Docker Image Security Scan WARNING - Deployment will continue.",
               "blocks": [
                 {
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*PR Title*: ${{ inputs.pr_title }}\n*Author*: ${{ inputs.pr_author }}\n*Branch*: ${{ inputs.target_branch }}\n*Repository*: ${{ inputs.repo_name }}\n*Commit*: ${{ inputs.commit_sha }}"
-                  }
-                },
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in Docker image! This is a WARNING only - deployment will proceed.\n\nPlease check the workflow logs for the full Trivy report: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+                    "text": "*PR Title*: ${{ inputs.pr_title }}\n*Author*: ${{ inputs.pr_author }}\n*Branch*: ${{ inputs.target_branch }}\n*Repository*: ${{ inputs.repo_name }}\n*Commit*: ${{ inputs.commit_sha }}\n\nHIGH/CRITICAL vulnerabilities found in Docker image. Check logs."
                   }
                 }
               ]
@@ -470,51 +289,6 @@ jobs:
     runs-on: self-hosted
     if: ${{ needs.build.outputs.build_status == 'failure' }}
     steps:
-      - name: Create error message file
-        run: |
-          cat << EOF > error_message.json
-          {
-            "text": ":no_entry: Feature-to-Dev Docker Build FAILED",
-            "attachments": [
-              {
-                "color": "danger",
-                "fields": [
-                  {
-                    "title": "PR Title",
-                    "value": "${{ inputs.pr_title }}",
-                    "short": false
-                  },
-                  {
-                    "title": "Author",
-                    "value": "${{ inputs.pr_author }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Branch",
-                    "value": "${{ inputs.target_branch }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Repository",
-                    "value": "${{ inputs.repo_name }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Commit",
-                    "value": "${{ inputs.commit_sha }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Error Details",
-                    "value": "Check workflow logs for complete error details",
-                    "short": false
-                  }
-                ]
-              }
-            ]
-          }
-          EOF
-
       - name: Send Slack Notification
         uses: slackapi/slack-github-action@v2.1.1
         with:
@@ -528,14 +302,7 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*PR Title*: ${{ inputs.pr_title }}\n*Author*: ${{ inputs.pr_author }}\n*Branch*: ${{ inputs.target_branch }}\n*Repository*: ${{ inputs.repo_name }}\n*Commit*: ${{ inputs.commit_sha }}"
-                  }
-                },
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Message*: The build process failed. Please check the workflow logs for details."
+                    "text": "*PR Title*: ${{ inputs.pr_title }}\n*Author*: ${{ inputs.pr_author }}\n*Branch*: ${{ inputs.target_branch }}\n*Repository*: ${{ inputs.repo_name }}\n*Commit*: ${{ inputs.commit_sha }}\n\nBuild failed. Check logs."
                   }
                 }
               ]
@@ -547,51 +314,6 @@ jobs:
     runs-on: self-hosted
     if: ${{ needs.deploy.outputs.deploy_status == 'failure' }}
     steps:
-      - name: Create error message file
-        run: |
-          cat << EOF > deploy_error_message.json
-          {
-            "text": ":warning: Feature-to-Dev ECS Deployment FAILED",
-            "attachments": [
-              {
-                "color": "danger",
-                "fields": [
-                  {
-                    "title": "PR Title",
-                    "value": "${{ inputs.pr_title }}",
-                    "short": false
-                  },
-                  {
-                    "title": "Author",
-                    "value": "${{ inputs.pr_author }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Branch",
-                    "value": "${{ inputs.target_branch }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Repository",
-                    "value": "${{ inputs.repo_name }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Commit",
-                    "value": "${{ inputs.commit_sha }}",
-                    "short": true
-                  },
-                  {
-                    "title": "Error Details",
-                    "value": "Check workflow logs for complete error details",
-                    "short": false
-                  }
-                ]
-              }
-            ]
-          }
-          EOF
-
       - name: Send Slack Notification
         uses: slackapi/slack-github-action@v2.1.1
         with:
@@ -605,14 +327,7 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*PR Title*: ${{ inputs.pr_title }}\n*Author*: ${{ inputs.pr_author }}\n*Branch*: ${{ inputs.target_branch }}\n*Repository*: ${{ inputs.repo_name }}\n*Commit*: ${{ inputs.commit_sha }}"
-                  }
-                },
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Message*: The deployment to ECS failed. Please check the workflow logs for details."
+                    "text": "*PR Title*: ${{ inputs.pr_title }}\n*Author*: ${{ inputs.pr_author }}\n*Branch*: ${{ inputs.target_branch }}\n*Repository*: ${{ inputs.repo_name }}\n*Commit*: ${{ inputs.commit_sha }}\n\nDeployment failed. Check logs."
                   }
                 }
               ]
