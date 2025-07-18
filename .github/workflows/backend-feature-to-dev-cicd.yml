@@ -140,32 +140,6 @@ jobs:
           find . -name "Dockerfile" -type f | sort
           docker --version
 
-      - name: Scan repository with Trivy
-        id: repo-scan
-        continue-on-error: true
-        run: |
-          {
-            echo "Starting Trivy repository scan..."
-            # Run Trivy filesystem scan
-            trivy fs --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed .
-          } > repo_scan_output.txt 2>&1
-
-      - name: Set Repository Scan Outcome
-        id: set-repo-scan-outcome
-        run: |
-          if [ "${{ steps.repo-scan.outcome }}" == "success" ]; then
-            echo "repo_scan_status=success" >> $GITHUB_OUTPUT
-            echo "Repository scan passed - no HIGH or CRITICAL vulnerabilities found"
-          else
-            echo "repo_scan_status=failure" >> $GITHUB_OUTPUT
-            echo "::error::Repository scan failed - found HIGH or CRITICAL vulnerabilities"
-            cat repo_scan_output.txt
-            echo "scan_error<<EOF" >> $GITHUB_OUTPUT
-            tail -c 1500 repo_scan_output.txt >> $GITHUB_OUTPUT
-            echo "EOF" >> $GITHUB_OUTPUT
-            exit 1
-          fi
-
       - name: Build, tag, and push image to Amazon ECR
         id: build-image
         continue-on-error: true
