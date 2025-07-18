@@ -321,6 +321,8 @@ jobs:
       - name: Send Slack Notification
         uses: slackapi/slack-github-action@v2.1.1
         with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: 'incoming-webhook'
           payload: |-
             {
               "text": ":shield: Repository Security Scan FAILED - Dev-to-Staging Pipeline",
@@ -348,8 +350,6 @@ jobs:
                 }
               ]
             }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
   notify-image-scan-failure:
     name: Notify Docker Image Security Scan Failure
@@ -360,6 +360,8 @@ jobs:
       - name: Send Slack Notification
         uses: slackapi/slack-github-action@v2.1.1
         with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: 'incoming-webhook'
           payload: |-
             {
               "text": ":docker: Docker Image Security Scan FAILED - Dev-to-Staging Pipeline",
@@ -387,8 +389,6 @@ jobs:
                 }
               ]
             }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
   notify-build-failure:
     name: Notify Build Failure
@@ -399,6 +399,8 @@ jobs:
       - name: Send Slack Notification
         uses: slackapi/slack-github-action@v2.1.1
         with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: 'incoming-webhook'
           payload: |-
             {
               "text": ":x: Build FAILED - Dev-to-Staging Pipeline",
@@ -419,8 +421,6 @@ jobs:
                 }
               ]
             }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
   notify-deploy-failure:
     name: Notify Deployment Failure
@@ -431,6 +431,8 @@ jobs:
       - name: Send Slack Notification
         uses: slackapi/slack-github-action@v2.1.1
         with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: 'incoming-webhook'
           payload: |-
             {
               "text": ":x: Deployment FAILED - Dev-to-Staging Pipeline",
@@ -451,8 +453,6 @@ jobs:
                 }
               ]
             }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
   notify-slack:
     name: Notify Slack of Success
