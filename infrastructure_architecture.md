@@ -18,6 +18,7 @@ This architecture provides a scalable, secure, and cost-effective infrastructure
 - Auto-scaling based on CPU and memory utilization metrics
 - Load balancer distribution for high availability and performance
 - Secure container registry using Amazon ECR
+- Redis container for session management and caching
 
 **Database Layer (Amazon RDS PostgreSQL)**
 - Multi-AZ deployment with automated failover capabilities
@@ -54,6 +55,9 @@ The Spring Boot application runs in ECS Fargate containers, providing serverless
 
 Service discovery is implemented through AWS Cloud Map, enabling secure service-to-service communication. The cluster spans multiple Availability Zones with a minimum of two tasks running at all times to ensure high availability.
 
+**Redis Configuration**
+A Redis container is deployed alongside the Spring Boot application within the same ECS task definition. This Redis instance provides in-memory caching, session management, and temporary data storage for the application. The containerized approach ensures Redis scales with the application and maintains high availability. Redis is configured with appropriate memory limits and health checks to ensure optimal performance and reliability.
+
 **Management EC2 Instance**
 A t3.micro instance serves as the management server, providing a cost-effective solution for administrative tasks. This instance includes monitoring tools such as Prometheus and Grafana for application observability, database administration tools for PostgreSQL management, and deployment utilities for operational tasks.
 
@@ -70,7 +74,7 @@ The database layer utilizes Amazon RDS PostgreSQL with Multi-AZ deployment for h
 Database security is enforced through encryption at rest using AWS KMS and encryption in transit using SSL/TLS. Automated backups are configured with a retention period of seven days, and point-in-time recovery is enabled for data protection.
 
 **Performance Optimization**
-The database is configured with appropriate instance sizing based on expected workload patterns. Performance monitoring is implemented through CloudWatch metrics and Enhanced Monitoring, providing detailed insights into database performance and resource utilization.
+The database is configured with appropriate instance sizing based on expected workload patterns. Performance monitoring is implemented through CloudWatch metrics and Enhanced Monitoring, providing detailed insights into database performance and resource utilization. Redis caching further optimizes database performance by reducing the load on the PostgreSQL instance for frequently accessed data and session information.
 
 ## Security Implementation
 
