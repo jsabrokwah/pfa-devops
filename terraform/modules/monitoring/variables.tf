@@ -23,6 +23,11 @@ variable "alb_arn_suffix" {
   type        = string
 }
 
+variable "target_group_arn_suffix" {
+  description = "ARN suffix of the target group"
+  type        = string
+}
+
 variable "tags" {
   description = "A map of tags to assign to the resource"
   type        = map(string)

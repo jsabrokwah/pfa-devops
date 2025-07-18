@@ -133,10 +133,11 @@ module "monitoring" {
 
   name_prefix = local.name_prefix
 
-  ecs_cluster_name = module.ecs.cluster_name
-  ecs_service_name = module.ecs.service_name
-  rds_instance_id  = module.rds.db_instance_id
-  alb_arn_suffix   = module.ecs.alb_arn_suffix
+  ecs_cluster_name      = module.ecs.cluster_name
+  ecs_service_name      = module.ecs.service_name
+  rds_instance_id       = module.rds.db_instance_id
+  alb_arn_suffix        = module.ecs.alb_arn_suffix
+  target_group_arn_suffix = module.ecs.target_group_arn_suffix
 
   tags = local.common_tags
 }
