@@ -235,11 +235,11 @@ resource "aws_ecs_task_definition" "main" {
         },
         {
           name  = "SWAGGER_SERVER_URL"
-          value = "http://${aws_lb.main.dns_name}/swagger-ui/index.html"
+          value = var.backend_url
         },
         {
           name  = "BACKEND_URL"
-          value = "http://${aws_lb.main.dns_name}"
+          value = var.backend_url
         }
       ]
 

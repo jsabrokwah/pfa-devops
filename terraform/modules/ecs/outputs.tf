@@ -74,3 +74,13 @@ output "s3_user_secret_key" {
   value       = aws_iam_access_key.s3_user.secret
   sensitive   = true
 }
+
+output "cloudwatch_log_group_name" {
+  description = "Name of the CloudWatch Log Group for ECS logs"
+  value       = aws_cloudwatch_log_group.ecs.name
+}
+
+output "cloudwatch_log_group_arn" {
+  description = "ARN of the CloudWatch Log Group for ECS logs"
+  value       = aws_cloudwatch_log_group.ecs.arn
+}
