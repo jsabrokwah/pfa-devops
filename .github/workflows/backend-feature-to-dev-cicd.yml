@@ -86,12 +86,9 @@ jobs:
             echo "status=success" >> $GITHUB_OUTPUT
           else
             echo "status=failure" >> $GITHUB_OUTPUT
-            # Capture the full report for the notification job
-            REPORT=$(cat trivy_repo_scan.txt)
-            # Use a delimiter for multiline output
-            echo "report<<EOF" >> $GITHUB_OUTPUT
-            echo "$REPORT" >> $GITHUB_OUTPUT
-            echo "EOF" >> $GITHUB_OUTPUT
+            # Escape the Trivy report for JSON
+            ESCAPED=$(cat trivy_repo_scan.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read())[1:-1])')
+            echo "report=$ESCAPED" >> $GITHUB_OUTPUT
           fi
 
   build:
@@ -143,32 +140,6 @@ jobs:
           find . -name "Dockerfile" -type f | sort
           docker --version
 
-      - name: Scan repository with Trivy
-        id: repo-scan
-        continue-on-error: true
-        run: |
-          {
-            echo "Starting Trivy repository scan..."
-            # Run Trivy filesystem scan
-            trivy fs --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed .
-          } > repo_scan_output.txt 2>&1
-
-      - name: Set Repository Scan Outcome
-        id: set-repo-scan-outcome
-        run: |
-          if [ "${{ steps.repo-scan.outcome }}" == "success" ]; then
-            echo "repo_scan_status=success" >> $GITHUB_OUTPUT
-            echo "Repository scan passed - no HIGH or CRITICAL vulnerabilities found"
-          else
-            echo "repo_scan_status=failure" >> $GITHUB_OUTPUT
-            echo "::error::Repository scan failed - found HIGH or CRITICAL vulnerabilities"
-            cat repo_scan_output.txt
-            echo "scan_error<<EOF" >> $GITHUB_OUTPUT
-            tail -c 1500 repo_scan_output.txt >> $GITHUB_OUTPUT
-            echo "EOF" >> $GITHUB_OUTPUT
-            exit 1
-          fi
-
       - name: Build, tag, and push image to Amazon ECR
         id: build-image
         continue-on-error: true
@@ -177,16 +148,18 @@ jobs:
           ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
           IMAGE_TAG: latest
         run: |
+          # Store variables for later use outside the redirected block
+          CLEAN_REGISTRY=$(echo "$ECR_REGISTRY" | tr -d '\n\r')
+          CLEAN_REPO=$(echo "$ECR_REPOSITORY" | tr -d '\n\r')
+          CLEAN_TAG=$(echo "$IMAGE_TAG" | tr -d '\n\r')
+          FULL_IMAGE="$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+
           # Redirect output to file for error capture
           {
             # Clean environment variables to remove any whitespace or newlines
-            CLEAN_REGISTRY=$(echo "$ECR_REGISTRY" | tr -d '\n\r')
-            CLEAN_REPO=$(echo "$ECR_REPOSITORY" | tr -d '\n\r')
-            CLEAN_TAG=$(echo "$IMAGE_TAG" | tr -d '\n\r')
-
             echo "Registry: $CLEAN_REGISTRY"
             echo "Image: $CLEAN_REPO:$CLEAN_TAG"
-            echo "Full URI: $CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+            echo "Full URI: $FULL_IMAGE"
 
             # Make sure we're in a directory with a Dockerfile
             if [ -f "Dockerfile" ]; then
@@ -202,19 +175,20 @@ jobs:
 
             # Tag with full ECR URI
             echo "Tagging for ECR..."
-            sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+            sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$FULL_IMAGE"
 
             # Push to ECR with correct tag
             echo "Pushing Docker image to ECR..."
-            sudo docker push "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+            sudo docker push "$FULL_IMAGE"
 
             # Also store the commit SHA as a tag for traceability
             COMMIT_SHA=$(echo "${{ inputs.commit_sha }}" | tr -d '\n\r')
             sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:$COMMIT_SHA"
             sudo docker push "$CLEAN_REGISTRY/$CLEAN_REPO:$COMMIT_SHA"
-
-            echo "image=$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG" >> $GITHUB_OUTPUT
           } > build_output.txt 2>&1
+
+          # Set the output outside the redirected block
+          echo "image=$FULL_IMAGE" >> $GITHUB_OUTPUT
 
       - name: Set Build Outcome
         id: set-build-outcome
@@ -260,12 +234,9 @@ jobs:
             echo "scan_status=success" >> $GITHUB_OUTPUT
           else
             echo "scan_status=failure" >> $GITHUB_OUTPUT
-            # Capture the full report for the notification job
-            REPORT=$(cat trivy_image_scan.txt)
-            # Use a delimiter for multiline output
-            echo "report<<EOF" >> $GITHUB_OUTPUT
-            echo "$REPORT" >> $GITHUB_OUTPUT
-            echo "EOF" >> $GITHUB_OUTPUT
+            # Escape the Trivy report for JSON
+            ESCAPED=$(cat trivy_image_scan.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read())[1:-1])')
+            echo "report=$ESCAPED" >> $GITHUB_OUTPUT
           fi
 
   deploy:
@@ -385,7 +356,7 @@ jobs:
         uses: slackapi/slack-github-action@v2.1.1
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-          webhook-type: 'incoming-webhook'
+          webhook-type: "incoming-webhook"
           payload: |-
             {
               "text": ":shield: Repository Security Scan FAILED - Feature-to-Dev Pipeline",
@@ -401,14 +372,7 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in code repository! The pipeline has been halted. Please check the workflow logs for details."
-                  }
-                },
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Trivy Report*:\n```${{ needs.repo-security-scan.outputs.report }}```"
+                    "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in code repository! The pipeline has been halted.\n\nPlease check the workflow logs for the full Trivy report: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
                   }
                 }
               ]
@@ -469,7 +433,7 @@ jobs:
         uses: slackapi/slack-github-action@v2.1.1
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-          webhook-type: 'incoming-webhook'
+          webhook-type: "incoming-webhook"
           payload: |-
             {
               "text": ":docker: Docker Image Security Scan FAILED - Feature-to-Dev Pipeline",
@@ -485,14 +449,7 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in Docker image! The pipeline has been halted. Please check the workflow logs for details."
-                  }
-                },
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Trivy Report*:\n```${{ needs.image-security-scan.outputs.report }}```"
+                    "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in Docker image! The pipeline has been halted.\n\nPlease check the workflow logs for the full Trivy report: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
                   }
                 }
               ]
@@ -553,7 +510,7 @@ jobs:
         uses: slackapi/slack-github-action@v2.1.1
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-          webhook-type: 'incoming-webhook'
+          webhook-type: "incoming-webhook"
           payload: |-
             {
               "text": ":x: Build FAILED - Feature-to-Dev Pipeline",
@@ -630,7 +587,7 @@ jobs:
         uses: slackapi/slack-github-action@v2.1.1
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-          webhook-type: 'incoming-webhook'
+          webhook-type: "incoming-webhook"
           payload: |-
             {
               "text": ":x: Deployment FAILED - Feature-to-Dev Pipeline",
