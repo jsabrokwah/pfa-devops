@@ -348,7 +348,7 @@ jobs:
     name: Notify Slack of Success
     needs: [build, deploy]
     runs-on: self-hosted
-    if: ${{ needs.deploy.outputs.deploy_status == 'success' }}
+    if: ${{ needs.build.outputs.build_status == 'success' && needs.deploy.outputs.deploy_status == 'success' }}
     steps:
       - name: Send Slack Notification
         uses: 8398a7/action-slack@v3
