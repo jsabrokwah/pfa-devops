@@ -372,14 +372,7 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in code repository! The pipeline has been halted. Please check the workflow logs for details."
-                  }
-                },
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Trivy Report*:\n```${{ needs.repo-security-scan.outputs.report }}```"
+                    "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in code repository! The pipeline has been halted.\n\nPlease check the workflow logs for the full Trivy report: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
                   }
                 }
               ]
@@ -456,14 +449,7 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in Docker image! The pipeline has been halted. Please check the workflow logs for details."
-                  }
-                },
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "*Trivy Report*:\n```${{ needs.image-security-scan.outputs.report }}```"
+                    "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in Docker image! The pipeline has been halted.\n\nPlease check the workflow logs for the full Trivy report: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
                   }
                 }
               ]
