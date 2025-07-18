@@ -6,6 +6,11 @@ set -e
 ENVIRONMENT=${1:-dev}
 AWS_PROFILE=${2:-pfa-iac}
 
+if [[ ! "$ENVIRONMENT" =~ ^(dev|staging|prod)$ ]]; then
+    echo "Error: Environment must be one of: dev, staging, prod"
+    exit 1
+fi
+
 echo "Initializing Terraform for environment: $ENVIRONMENT"
 echo "Using AWS profile: $AWS_PROFILE"
 
