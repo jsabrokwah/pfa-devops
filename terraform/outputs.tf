@@ -154,41 +154,22 @@ output "aws_region" {
 }
 
 # Frontend Hosting Outputs
-output "frontend_s3_bucket_name" {
-  description = "Name of the frontend S3 bucket"
-  value       = module.frontend.s3_bucket_name
+output "amplify_app_id" {
+  description = "ID of the Amplify app"
+  value       = module.amplify.app_id
 }
 
-output "frontend_cloudfront_distribution_id" {
-  description = "ID of the CloudFront distribution"
-  value       = module.frontend.cloudfront_distribution_id
-}
-
-output "frontend_cloudfront_domain_name" {
-  description = "Domain name of the CloudFront distribution"
-  value       = module.frontend.cloudfront_domain_name
+output "amplify_default_domain" {
+  description = "Default domain for the Amplify app"
+  value       = module.amplify.default_domain
 }
 
 output "frontend_website_url" {
   description = "URL of the frontend website"
-  value       = var.frontend_url
+  value       = module.amplify.website_url
 }
 
-# Artifact Store Outputs
-output "artifact_store_bucket_name" {
-  description = "Name of the artifact store S3 bucket"
-  value       = module.artifact_store.bucket_name
-}
 
-output "artifact_store_bucket_arn" {
-  description = "ARN of the artifact store S3 bucket"
-  value       = module.artifact_store.bucket_arn
-}
-
-output "artifact_store_bucket_domain_name" {
-  description = "Domain name of the artifact store S3 bucket"
-  value       = module.artifact_store.bucket_domain_name
-}
 
 # CloudWatch Logs Outputs for Grafana Integration
 output "ecs_cloudwatch_log_group_name" {

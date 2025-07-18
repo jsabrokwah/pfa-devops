@@ -103,14 +103,7 @@ module "s3" {
   tags = local.common_tags
 }
 
-# Frontend Hosting Module
-module "frontend" {
-  source = "./modules/frontend"
 
-  name_prefix = local.name_prefix
-
-  tags = local.common_tags
-}
 
 # EC2 Management Module
 module "management" {
@@ -142,11 +135,12 @@ module "monitoring" {
   tags = local.common_tags
 }
 
-# Artifact Store S3 Module
-module "artifact_store" {
-  source = "./modules/artifact-store"
+# Amplify Module for Frontend
+module "amplify" {
+  source = "./modules/amplify"
 
   name_prefix = local.name_prefix
+  backend_url = var.backend_url
 
   tags = local.common_tags
 }
