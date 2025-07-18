@@ -171,7 +171,7 @@ output "frontend_cloudfront_domain_name" {
 
 output "frontend_website_url" {
   description = "URL of the frontend website"
-  value       = module.frontend.website_url
+  value       = var.frontend_url
 }
 
 # Artifact Store Outputs

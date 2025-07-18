@@ -141,3 +141,9 @@ variable "redis_port" {
   type        = string
   default     = "6379"
 }
+
+variable "frontend_url" {
+  description = "Frontend URL"
+  type        = string
+  default     = "https://staging.d35k5dtnsdl17e.amplifyapp.com"
+}

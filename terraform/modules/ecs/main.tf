@@ -232,6 +232,14 @@ resource "aws_ecs_task_definition" "main" {
         {
           name  = "AWS_SECRET_KEY"
           value = aws_iam_access_key.s3_user.secret
+        },
+        {
+          name  = "SWAGGER_SERVER_URL"
+          value = "http://${aws_lb.main.dns_name}/swagger-ui/index.html"
+        },
+        {
+          name  = "BACKEND_URL"
+          value = "http://${aws_lb.main.dns_name}"
         }
       ]
 
