@@ -84,7 +84,7 @@ module "ecs" {
   jwt_refresh_expiration       = var.jwt_refresh_expiration
   google_user                  = var.google_user
   google_password              = var.google_password
-  frontend_url                 = module.frontend.website_url
+  frontend_url                 = var.frontend_url
   spring_mail_test_connection  = var.spring_mail_test_connection
   redis_host                   = var.redis_host
   redis_port                   = var.redis_port
