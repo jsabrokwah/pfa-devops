@@ -84,15 +84,14 @@ jobs:
         run: |
           if [ "${{ steps.trivy-scan.outputs.exit-code }}" == "0" ]; then
             echo "status=success" >> $GITHUB_OUTPUT
-            echo "No security vulnerabilities found in repository scan."
           else
             echo "status=failure" >> $GITHUB_OUTPUT
-            # Save the error details, escaping newlines for JSON
-            ERROR_DETAILS="$(cat trivy_repo_scan.txt | tr '\n' ' ' | tr '"' "'")"
-            echo "error_details<<EOF" >> $GITHUB_OUTPUT
-            echo "$ERROR_DETAILS" >> $GITHUB_OUTPUT
+            # Capture the full report for the notification job
+            REPORT=$(cat trivy_repo_scan.txt)
+            # Use a delimiter for multiline output
+            echo "report<<EOF" >> $GITHUB_OUTPUT
+            echo "$REPORT" >> $GITHUB_OUTPUT
             echo "EOF" >> $GITHUB_OUTPUT
-            exit 1
           fi
 
   build:
@@ -239,7 +238,7 @@ jobs:
     if: ${{ needs.build.outputs.build_status == 'success' }}
     outputs:
       scan_status: ${{ steps.set-scan-outcome.outputs.scan_status }}
-      scan_error: ${{ steps.set-scan-outcome.outputs.scan_error }}
+      report: ${{ steps.set-scan-outcome.outputs.report }}
 
     steps:
       - name: Run Trivy Image Scan
@@ -259,13 +258,14 @@ jobs:
         run: |
           if [ "${{ steps.trivy-image-scan.outputs.exit-code }}" == "0" ]; then
             echo "scan_status=success" >> $GITHUB_OUTPUT
-            echo "Image scan passed - no HIGH or CRITICAL vulnerabilities found"
           else
             echo "scan_status=failure" >> $GITHUB_OUTPUT
-            echo "scan_error<<EOF" >> $GITHUB_OUTPUT
-            cat trivy_image_scan.txt >> $GITHUB_OUTPUT
+            # Capture the full report for the notification job
+            REPORT=$(cat trivy_image_scan.txt)
+            # Use a delimiter for multiline output
+            echo "report<<EOF" >> $GITHUB_OUTPUT
+            echo "$REPORT" >> $GITHUB_OUTPUT
             echo "EOF" >> $GITHUB_OUTPUT
-            echo "Image scan failed - found HIGH or CRITICAL vulnerabilities"
           fi
 
   deploy:
@@ -401,6 +401,13 @@ jobs:
                     "type": "mrkdwn",
                     "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in code repository! The pipeline has been halted. Please check the workflow logs for details."
                   }
+                },
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Trivy Report*:\n```${{ needs.repo-security-scan.outputs.report }}```"
+                  }
                 }
               ]
             }
@@ -477,6 +484,13 @@ jobs:
                   "text": {
                     "type": "mrkdwn",
                     "text": "*Message*: HIGH or CRITICAL security vulnerabilities detected in Docker image! The pipeline has been halted. Please check the workflow logs for details."
+                  }
+                },
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Trivy Report*:\n```${{ needs.image-security-scan.outputs.report }}```"
                   }
                 }
               ]
