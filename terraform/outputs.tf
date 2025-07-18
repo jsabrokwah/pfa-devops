@@ -101,13 +101,13 @@ output "s3_bucket_domain_name" {
 output "s3_user_access_key" {
   description = "Access key for S3 user"
   value       = module.ecs.s3_user_access_key
-  sensitive = true
+  sensitive   = true
 }
 
 output "s3_user_secret_key" {
   description = "Secret key for S3 user"
   value       = module.ecs.s3_user_secret_key
-  sensitive = true
+  sensitive   = true
 }
 
 # Management Instance Outputs
@@ -188,4 +188,15 @@ output "artifact_store_bucket_arn" {
 output "artifact_store_bucket_domain_name" {
   description = "Domain name of the artifact store S3 bucket"
   value       = module.artifact_store.bucket_domain_name
+}
+
+# CloudWatch Logs Outputs for Grafana Integration
+output "ecs_cloudwatch_log_group_name" {
+  description = "Name of the CloudWatch Log Group for ECS logs"
+  value       = module.ecs.cloudwatch_log_group_name
+}
+
+output "ecs_cloudwatch_log_group_arn" {
+  description = "ARN of the CloudWatch Log Group for ECS logs"
+  value       = module.ecs.cloudwatch_log_group_arn
 }

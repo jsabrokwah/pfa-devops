@@ -32,25 +32,21 @@ variable "alb_security_group_id" {
 variable "container_port" {
   description = "Container port"
   type        = number
-  default     = 8080
 }
 
 variable "desired_count" {
   description = "Desired number of ECS tasks"
   type        = number
-  default     = 2
 }
 
 variable "cpu" {
   description = "CPU units for ECS task"
   type        = number
-  default     = 512
 }
 
 variable "memory" {
   description = "Memory for ECS task"
   type        = number
-  default     = 1024
 }
 
 variable "db_host" {
@@ -95,13 +91,11 @@ variable "jwt_secret" {
 variable "jwt_access_expiration" {
   description = "JWT access token expiration time"
   type        = string
-  default     = "900000"
 }
 
 variable "jwt_refresh_expiration" {
   description = "JWT refresh token expiration time"
   type        = string
-  default     = "604800000"
 }
 
 variable "google_user" {
@@ -120,20 +114,22 @@ variable "frontend_url" {
   type        = string
 }
 
+variable "backend_url" {
+  description = "API backend URL"
+  type        = string
+}
+
 variable "spring_mail_test_connection" {
   description = "Spring mail test connection"
   type        = string
-  default     = "false"
 }
 
 variable "redis_host" {
   description = "Redis host"
   type        = string
-  default     = "localhost"
 }
 
 variable "redis_port" {
   description = "Redis port"
   type        = string
-  default     = "6379"
 }
