@@ -64,6 +64,22 @@ jobs:
           repository: AmaliTech-Training-Academy/personal-finance-backend
           ref: ${{ inputs.commit_sha }}
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          
+      - name: Run Trivy Repository Scan
+        id: trivy-repo-scan
+        continue-on-error: true
+        run: |
+          echo "Running Trivy repository scan..."
+          trivy fs --exit-code 1 --severity HIGH,CRITICAL --no-progress . > trivy_repo_scan.txt 2>&1
+          SCAN_EXIT_CODE=$?
+          echo "exit-code=$SCAN_EXIT_CODE" >> $GITHUB_OUTPUT
+          
+      - name: Check Trivy Repo Scan Results
+        if: steps.trivy-repo-scan.outputs.exit-code != '0'
+        run: |
+          echo "Security vulnerabilities found in repository scan!"
+          cat trivy_repo_scan.txt
+          exit 1
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v1
@@ -169,6 +185,25 @@ jobs:
             fi
           fi
 
+      - name: Run Trivy Image Scan
+        id: trivy-image-scan
+        if: steps.build-image.outcome == 'success'
+        continue-on-error: true
+        env:
+          IMAGE_TO_SCAN: ${{ steps.build-image.outputs.image }}
+        run: |
+          echo "Running Trivy scan on Docker image: $IMAGE_TO_SCAN"
+          trivy image --exit-code 1 --severity HIGH,CRITICAL --no-progress $IMAGE_TO_SCAN > trivy_image_scan.txt 2>&1
+          SCAN_EXIT_CODE=$?
+          echo "exit-code=$SCAN_EXIT_CODE" >> $GITHUB_OUTPUT
+          
+      - name: Check Trivy Image Scan Results
+        if: steps.trivy-image-scan.outputs.exit-code != '0'
+        run: |
+          echo "Security vulnerabilities found in Docker image scan!"
+          cat trivy_image_scan.txt
+          exit 1
+
   deploy:
     name: Deploy to ECS
     needs: build
@@ -234,11 +269,66 @@ jobs:
             fi
           fi
 
+  notify-security-scan-failure:
+    name: Notify Security Scan Failure
+    needs: build
+    runs-on: self-hosted
+    if: ${{ failure() && needs.build.result == 'failure' }}
+    steps:
+      - name: Send Slack Notification
+        uses: 8398a7/action-slack@v3
+        with:
+          status: custom
+          fields: repo,workflow,job,took
+          custom_payload: |
+            {
+              "text": ":warning: Security Scan FAILED - Dev-to-Staging Pipeline",
+              "attachments": [
+                {
+                  "color": "#FF0000",
+                  "fields": [
+                    {
+                      "title": "PR Title",
+                      "value": "${{ inputs.pr_title }}",
+                      "short": false
+                    },
+                    {
+                      "title": "Author",
+                      "value": "${{ inputs.pr_author }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Branch",
+                      "value": "${{ inputs.target_branch }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Repository",
+                      "value": "${{ inputs.repo_name }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Commit",
+                      "value": "${{ inputs.commit_sha }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Message",
+                      "value": "HIGH or CRITICAL security vulnerabilities detected! The pipeline has been halted. Please check the workflow logs for details.",
+                      "short": false
+                    }
+                  ]
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
   notify-build-failure:
     name: Notify Build Failure
     needs: build
     runs-on: self-hosted
-    if: ${{ always() && needs.build.outputs.build_status == 'failure' }}
+    if: ${{ needs.build.outputs.build_status == 'failure' }}
     steps:
       - name: Send Slack Notification
         uses: 8398a7/action-slack@v3
@@ -279,7 +369,7 @@ jobs:
                     },
                     {
                       "title": "Error Details",
-                      "value": "```${{ needs.build.outputs.build_error }}```",
+                      "value": "*Error Details:*\n```\n${{ needs.build.outputs.build_error }}\n```",
                       "short": false
                     }
                   ]
@@ -334,7 +424,7 @@ jobs:
                     },
                     {
                       "title": "Error Details",
-                      "value": "```${{ needs.deploy.outputs.deploy_error }}```",
+                      "value": "*Error Details:*\n```\n${{ needs.deploy.outputs.deploy_error }}\n```",
                       "short": false
                     }
                   ]
@@ -357,7 +447,7 @@ jobs:
           fields: repo,workflow,job,took
           custom_payload: |
             {
-              "text": ":rocket: Dev-to-Staging build and deployment SUCCEEDED",
+              "text": ":rocket: @Channel Dev-to-Staging build and deployment SUCCEDED",
               "attachments": [
                 {
                   "color": "good",
