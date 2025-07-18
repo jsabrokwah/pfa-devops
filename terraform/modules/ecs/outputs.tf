@@ -48,6 +48,11 @@ output "target_group_arn" {
   value       = aws_lb_target_group.main.arn
 }
 
+output "target_group_arn_suffix" {
+  description = "ARN suffix of the target group"
+  value       = aws_lb_target_group.main.arn_suffix
+}
+
 output "ecr_repository_url" {
   description = "URL of the ECR repository"
   value       = aws_ecr_repository.main.repository_url
