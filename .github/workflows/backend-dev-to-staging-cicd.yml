@@ -321,7 +321,7 @@ jobs:
       - name: Send Slack Notification
         uses: slackapi/slack-github-action@v2.1.1
         with:
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           webhook-type: 'incoming-webhook'
           payload: |-
             {
@@ -360,7 +360,7 @@ jobs:
       - name: Send Slack Notification
         uses: slackapi/slack-github-action@v2.1.1
         with:
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           webhook-type: 'incoming-webhook'
           payload: |-
             {
@@ -399,7 +399,7 @@ jobs:
       - name: Send Slack Notification
         uses: slackapi/slack-github-action@v2.1.1
         with:
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           webhook-type: 'incoming-webhook'
           payload: |-
             {
@@ -431,7 +431,7 @@ jobs:
       - name: Send Slack Notification
         uses: slackapi/slack-github-action@v2.1.1
         with:
-          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           webhook-type: 'incoming-webhook'
           payload: |-
             {
