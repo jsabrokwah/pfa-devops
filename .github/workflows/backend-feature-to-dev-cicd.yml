@@ -345,7 +345,7 @@ jobs:
         with:
           status: custom
           fields: repo,workflow,job,took
-          payload: security_error_message.json
+          custom_payload: "$(<security_error_message.json)"
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
@@ -405,7 +405,7 @@ jobs:
         with:
           status: custom
           fields: repo,workflow,job,took
-          payload: error_message.json
+          custom_payload: "$(<error_message.json)"
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
@@ -465,7 +465,7 @@ jobs:
         with:
           status: custom
           fields: repo,workflow,job,took
-          payload: deploy_error_message.json
+          custom_payload: "$(<deploy_error_message.json)"
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
