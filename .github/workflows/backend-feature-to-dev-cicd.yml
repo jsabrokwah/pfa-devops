@@ -47,11 +47,15 @@ on:
         required: true
 
 jobs:
-  build-and-deploy:
-    name: Build and Deploy
+  build:
+    name: Build Docker Image
     runs-on: self-hosted
     # Only run if the workflow is triggered by merging feature to dev
     if: ${{ inputs.target_branch == 'dev' && inputs.repo_name == 'personal-finance-backend' }}
+    outputs:
+      build_status: ${{ steps.set-build-outcome.outputs.build_status }}
+      build_error: ${{ steps.set-build-outcome.outputs.build_error }}
+      image: ${{ steps.build-image.outputs.image }}
 
     steps:
       - name: Checkout Backend Repository
@@ -93,64 +97,250 @@ jobs:
 
       - name: Build, tag, and push image to Amazon ECR
         id: build-image
+        continue-on-error: true
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
           IMAGE_TAG: latest
         run: |
-          # Clean environment variables to remove any whitespace or newlines
-          CLEAN_REGISTRY=$(echo "$ECR_REGISTRY" | tr -d '\n\r')
-          CLEAN_REPO=$(echo "$ECR_REPOSITORY" | tr -d '\n\r')
-          CLEAN_TAG=$(echo "$IMAGE_TAG" | tr -d '\n\r')
+          # Redirect output to file for error capture
+          {
+            # Clean environment variables to remove any whitespace or newlines
+            CLEAN_REGISTRY=$(echo "$ECR_REGISTRY" | tr -d '\n\r')
+            CLEAN_REPO=$(echo "$ECR_REPOSITORY" | tr -d '\n\r')
+            CLEAN_TAG=$(echo "$IMAGE_TAG" | tr -d '\n\r')
 
-          echo "Registry: $CLEAN_REGISTRY"
-          echo "Image: $CLEAN_REPO:$CLEAN_TAG"
-          echo "Full URI: $CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+            echo "Registry: $CLEAN_REGISTRY"
+            echo "Image: $CLEAN_REPO:$CLEAN_TAG"
+            echo "Full URI: $CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
 
-          # Make sure we're in a directory with a Dockerfile
-          if [ -f "Dockerfile" ]; then
-            echo "Found Dockerfile in current directory"
+            # Make sure we're in a directory with a Dockerfile
+            if [ -f "Dockerfile" ]; then
+              echo "Found Dockerfile in current directory"
+            else
+              echo "ERROR: Dockerfile not found in current directory"
+              exit 1
+            fi
+
+            # Build the Docker image with name matching the task definition
+            echo "Building Docker image..."
+            sudo docker build -t "$CLEAN_REPO:$CLEAN_TAG" .
+
+            # Tag with full ECR URI
+            echo "Tagging for ECR..."
+            sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+
+            # Push to ECR with correct tag
+            echo "Pushing Docker image to ECR..."
+            sudo docker push "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+
+            # Also store the commit SHA as a tag for traceability
+            COMMIT_SHA=$(echo "${{ inputs.commit_sha }}" | tr -d '\n\r')
+            sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:$COMMIT_SHA"
+            sudo docker push "$CLEAN_REGISTRY/$CLEAN_REPO:$COMMIT_SHA"
+
+            echo "image=$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG" >> $GITHUB_OUTPUT
+          } > build_output.txt 2>&1
+          
+      - name: Set Build Outcome
+        id: set-build-outcome
+        if: always()
+        run: |
+          if [ "${{ steps.build-image.outcome }}" == "success" ]; then
+            echo "build_status=success" >> $GITHUB_OUTPUT
           else
-            echo "ERROR: Dockerfile not found in current directory"
-            exit 1
+            echo "build_status=failure" >> $GITHUB_OUTPUT
+            
+            # Get the error message, limiting to last 1500 chars to avoid message size issues
+            if [ -f build_output.txt ]; then
+              ERROR_MSG=$(tail -c 1500 build_output.txt)
+              
+              # Use GitHub's special delimiter syntax for multiline outputs
+              echo "build_error<<EOF" >> $GITHUB_OUTPUT 
+              echo "$ERROR_MSG" >> $GITHUB_OUTPUT
+              echo "EOF" >> $GITHUB_OUTPUT
+            else
+              echo "build_error=Build failed but no output was captured" >> $GITHUB_OUTPUT
+            fi
           fi
 
-          # Build the Docker image with name matching the task definition
-          echo "Building Docker image..."
-          sudo docker build -t "$CLEAN_REPO:$CLEAN_TAG" .
+  deploy:
+    name: Deploy to ECS
+    needs: build
+    runs-on: self-hosted
+    if: ${{ needs.build.outputs.build_status == 'success' }}
+    outputs:
+      deploy_status: ${{ steps.set-deploy-outcome.outputs.deploy_status }}
+      deploy_error: ${{ steps.set-deploy-outcome.outputs.deploy_error }}
 
-          # Tag with full ECR URI
-          echo "Tagging for ECR..."
-          sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
 
-          # Push to ECR with correct tag
-          echo "Pushing Docker image to ECR..."
-          sudo docker push "$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG"
-
-          # Also store the commit SHA as a tag for traceability
-          COMMIT_SHA=$(echo "${{ inputs.commit_sha }}" | tr -d '\n\r')
-          sudo docker tag "$CLEAN_REPO:$CLEAN_TAG" "$CLEAN_REGISTRY/$CLEAN_REPO:$COMMIT_SHA"
-          sudo docker push "$CLEAN_REGISTRY/$CLEAN_REPO:$COMMIT_SHA"
-
-          echo "image=$CLEAN_REGISTRY/$CLEAN_REPO:$CLEAN_TAG" >> $GITHUB_OUTPUT
-
-      # Update ECS Service
       - name: Update ECS Service
+        id: update-ecs
+        continue-on-error: true
         env:
           ECS_SERVICE: ${{ secrets.ECS_SERVICE }}
           ECS_CLUSTER: ${{ secrets.ECS_CLUSTER }}
         run: |
-          aws ecs update-service \
-            --service $ECS_SERVICE \
-            --cluster $ECS_CLUSTER \
-            --desired-count 1 \
-            --force-new-deployment
+          {
+            echo "Starting ECS service update..."
+            aws ecs update-service \
+              --service $ECS_SERVICE \
+              --cluster $ECS_CLUSTER \
+              --desired-count 1 \
+              --force-new-deployment
+            
+            echo "Waiting for ECS service to stabilize..."
+            aws ecs wait services-stable \
+              --service $ECS_SERVICE \
+              --cluster $ECS_CLUSTER
+              
+            echo "ECS service update completed successfully!"
+          } > deploy_output.txt 2>&1
+
+      - name: Set Deploy Outcome
+        id: set-deploy-outcome
+        if: always()
+        run: |
+          if [ "${{ steps.update-ecs.outcome }}" == "success" ]; then
+            echo "deploy_status=success" >> $GITHUB_OUTPUT
+          else
+            echo "deploy_status=failure" >> $GITHUB_OUTPUT
+            
+            # Get the error message, limit to last 1500 chars to avoid message size issues
+            if [ -f deploy_output.txt ]; then
+              ERROR_MSG=$(tail -c 1500 deploy_output.txt)
+              
+              # Use GitHub's special delimiter syntax for multiline outputs
+              echo "deploy_error<<EOF" >> $GITHUB_OUTPUT 
+              echo "$ERROR_MSG" >> $GITHUB_OUTPUT
+              echo "EOF" >> $GITHUB_OUTPUT
+            else
+              echo "deploy_error=Deployment failed but no output was captured" >> $GITHUB_OUTPUT
+            fi
+          fi
+
+  notify-build-failure:
+    name: Notify Build Failure
+    needs: build
+    runs-on: self-hosted
+    if: ${{ needs.build.outputs.build_status == 'failure' }}
+    steps:
+      - name: Send Slack Notification
+        uses: 8398a7/action-slack@v3
+        with:
+          status: custom
+          fields: repo,workflow,job,took
+          custom_payload: |
+            {
+              "text": ":no_entry: Feature-to-Dev Docker Build FAILED",
+              "attachments": [
+                {
+                  "color": "danger",
+                  "fields": [
+                    {
+                      "title": "PR Title",
+                      "value": "${{ inputs.pr_title }}",
+                      "short": false
+                    },
+                    {
+                      "title": "Author",
+                      "value": "${{ inputs.pr_author }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Branch",
+                      "value": "${{ inputs.target_branch }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Repository",
+                      "value": "${{ inputs.repo_name }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Commit",
+                      "value": "${{ inputs.commit_sha }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Error Details",
+                      "value": "```${{ needs.build.outputs.build_error }}```",
+                      "short": false
+                    }
+                  ]
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+  notify-deploy-failure:
+    name: Notify Deployment Failure
+    needs: deploy
+    runs-on: self-hosted
+    if: ${{ needs.deploy.outputs.deploy_status == 'failure' }}
+    steps:
+      - name: Send Slack Notification
+        uses: 8398a7/action-slack@v3
+        with:
+          status: custom
+          fields: repo,workflow,job,took
+          custom_payload: |
+            {
+              "text": ":warning: Feature-to-Dev ECS Deployment FAILED",
+              "attachments": [
+                {
+                  "color": "danger",
+                  "fields": [
+                    {
+                      "title": "PR Title",
+                      "value": "${{ inputs.pr_title }}",
+                      "short": false
+                    },
+                    {
+                      "title": "Author",
+                      "value": "${{ inputs.pr_author }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Branch",
+                      "value": "${{ inputs.target_branch }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Repository",
+                      "value": "${{ inputs.repo_name }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Commit",
+                      "value": "${{ inputs.commit_sha }}",
+                      "short": true
+                    },
+                    {
+                      "title": "Error Details",
+                      "value": "```${{ needs.deploy.outputs.deploy_error }}```",
+                      "short": false
+                    }
+                  ]
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
   notify-slack:
-    name: Notify Slack
-    needs: build-and-deploy
+    name: Notify Slack of Success
+    needs: [build, deploy]
     runs-on: self-hosted
-    if: ${{ needs.build-and-deploy.result == 'success' }}
+    if: ${{ needs.build.outputs.build_status == 'success' && needs.deploy.outputs.deploy_status == 'success' }}
     steps:
       - name: Send Slack Notification
         uses: 8398a7/action-slack@v3
@@ -201,11 +391,12 @@ jobs:
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
-  notify-slack-failure:
-    name: Notify Slack of Failure
-    needs: build-and-deploy
+  notify-workflow-failure:
+    name: Notify Workflow Failure
     runs-on: self-hosted
-    if: ${{ needs.build-and-deploy.result == 'failure' }}
+    if: ${{ failure() }}
+    needs:
+      [build, deploy, notify-build-failure, notify-deploy-failure, notify-slack]
     steps:
       - name: Send Slack Notification
         uses: 8398a7/action-slack@v3
@@ -214,7 +405,7 @@ jobs:
           fields: repo,workflow,job,took
           custom_payload: |
             {
-              "text": ":x: Feature-to-Dev build and deployment FAILED",
+              "text": ":x: Feature-to-Dev workflow encountered an unexpected error",
               "attachments": [
                 {
                   "color": "danger",
@@ -246,7 +437,7 @@ jobs:
                     },
                     {
                       "title": "Message",
-                      "value": "Build and deployment for ${{ inputs.repo_name }} on commit ${{ inputs.commit_sha }} has failed. Please check the logs for details.",
+                      "value": "An unexpected error occurred in the workflow. Please check the GitHub Actions logs for details.",
                       "short": false
                     }
                   ]
