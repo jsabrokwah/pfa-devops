@@ -293,54 +293,59 @@ jobs:
     name: Notify Security Scan Failure
     needs: build
     runs-on: self-hosted
-    if: ${{ failure() && needs.build.result == 'failure' }}
+    if: ${{ failure() && (needs.build.outputs.repo_scan_status == 'failure' || contains(needs.build.outputs.build_error, 'Security vulnerabilities')) }}
     steps:
+      - name: Create security error message file
+        run: |
+          cat << EOF > security_error_message.json
+          {
+            "text": ":shield: Feature-to-Dev Security Scan FAILED",
+            "attachments": [
+              {
+                "color": "danger",
+                "fields": [
+                  {
+                    "title": "PR Title",
+                    "value": "${{ inputs.pr_title }}",
+                    "short": false
+                  },
+                  {
+                    "title": "Author",
+                    "value": "${{ inputs.pr_author }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Branch",
+                    "value": "${{ inputs.target_branch }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Repository",
+                    "value": "${{ inputs.repo_name }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Commit",
+                    "value": "${{ inputs.commit_sha }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Security Issue Details",
+                    "value": "HIGH or CRITICAL security vulnerabilities detected! The pipeline has been halted. Please check the workflow logs for details.",
+                    "short": false
+                  }
+                ]
+              }
+            ]
+          }
+          EOF
+
       - name: Send Slack Notification
         uses: 8398a7/action-slack@v3
         with:
           status: custom
           fields: repo,workflow,job,took
-          custom_payload: |
-            {
-              "text": ":warning: Security Scan FAILED - Feature-to-Dev Pipeline",
-              "attachments": [
-                {
-                  "color": "#FF0000",
-                  "fields": [
-                    {
-                      "title": "PR Title",
-                      "value": "${{ inputs.pr_title }}",
-                      "short": false
-                    },
-                    {
-                      "title": "Author",
-                      "value": "${{ inputs.pr_author }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Branch",
-                      "value": "${{ inputs.target_branch }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Repository",
-                      "value": "${{ inputs.repo_name }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Commit",
-                      "value": "${{ inputs.commit_sha }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Message",
-                      "value": "HIGH or CRITICAL security vulnerabilities detected! The pipeline has been halted. Please check the workflow logs for details.",
-                      "short": false
-                    }
-                  ]
-                }
-              ]
-            }
+          payload: security_error_message.json
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
@@ -350,52 +355,57 @@ jobs:
     runs-on: self-hosted
     if: ${{ needs.build.outputs.build_status == 'failure' }}
     steps:
+      - name: Create error message file
+        run: |
+          cat << EOF > error_message.json
+          {
+            "text": ":no_entry: Feature-to-Dev Docker Build FAILED",
+            "attachments": [
+              {
+                "color": "danger",
+                "fields": [
+                  {
+                    "title": "PR Title",
+                    "value": "${{ inputs.pr_title }}",
+                    "short": false
+                  },
+                  {
+                    "title": "Author",
+                    "value": "${{ inputs.pr_author }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Branch",
+                    "value": "${{ inputs.target_branch }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Repository",
+                    "value": "${{ inputs.repo_name }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Commit",
+                    "value": "${{ inputs.commit_sha }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Error Details",
+                    "value": "Check workflow logs for complete error details",
+                    "short": false
+                  }
+                ]
+              }
+            ]
+          }
+          EOF
+
       - name: Send Slack Notification
         uses: 8398a7/action-slack@v3
         with:
           status: custom
           fields: repo,workflow,job,took
-          custom_payload: |
-            {
-              "text": ":no_entry: Feature-to-Dev Docker Build FAILED",
-              "attachments": [
-                {
-                  "color": "danger",
-                  "fields": [
-                    {
-                      "title": "PR Title",
-                      "value": "${{ inputs.pr_title }}",
-                      "short": false
-                    },
-                    {
-                      "title": "Author",
-                      "value": "${{ inputs.pr_author }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Branch",
-                      "value": "${{ inputs.target_branch }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Repository",
-                      "value": "${{ inputs.repo_name }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Commit",
-                      "value": "${{ inputs.commit_sha }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Error Details",
-                      "value": "*Error Details:*\n```\n${{ needs.build.outputs.build_error }}\n```",
-                      "short": false
-                    }
-                  ]
-                }
-              ]
-            }
+          payload: error_message.json
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
@@ -405,52 +415,57 @@ jobs:
     runs-on: self-hosted
     if: ${{ needs.deploy.outputs.deploy_status == 'failure' }}
     steps:
+      - name: Create error message file
+        run: |
+          cat << EOF > deploy_error_message.json
+          {
+            "text": ":warning: Feature-to-Dev ECS Deployment FAILED",
+            "attachments": [
+              {
+                "color": "danger",
+                "fields": [
+                  {
+                    "title": "PR Title",
+                    "value": "${{ inputs.pr_title }}",
+                    "short": false
+                  },
+                  {
+                    "title": "Author",
+                    "value": "${{ inputs.pr_author }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Branch",
+                    "value": "${{ inputs.target_branch }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Repository",
+                    "value": "${{ inputs.repo_name }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Commit",
+                    "value": "${{ inputs.commit_sha }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Error Details",
+                    "value": "Check workflow logs for complete error details",
+                    "short": false
+                  }
+                ]
+              }
+            ]
+          }
+          EOF
+
       - name: Send Slack Notification
         uses: 8398a7/action-slack@v3
         with:
           status: custom
           fields: repo,workflow,job,took
-          custom_payload: |
-            {
-              "text": ":warning: Feature-to-Dev ECS Deployment FAILED",
-              "attachments": [
-                {
-                  "color": "danger",
-                  "fields": [
-                    {
-                      "title": "PR Title",
-                      "value": "${{ inputs.pr_title }}",
-                      "short": false
-                    },
-                    {
-                      "title": "Author",
-                      "value": "${{ inputs.pr_author }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Branch",
-                      "value": "${{ inputs.target_branch }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Repository",
-                      "value": "${{ inputs.repo_name }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Commit",
-                      "value": "${{ inputs.commit_sha }}",
-                      "short": true
-                    },
-                    {
-                      "title": "Error Details",
-                      "value": "*Error Details:*\n```\n${{ needs.deploy.outputs.deploy_error }}\n```",
-                      "short": false
-                    }
-                  ]
-                }
-              ]
-            }
+          payload: deploy_error_message.json
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
