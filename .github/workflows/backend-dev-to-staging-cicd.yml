@@ -86,12 +86,9 @@ jobs:
             echo "status=success" >> $GITHUB_OUTPUT
           else
             echo "status=failure" >> $GITHUB_OUTPUT
-            # Capture the full report for the notification job
-            REPORT=$(cat trivy_repo_scan.txt)
-            # Use a delimiter for multiline output
-            echo "report<<EOF" >> $GITHUB_OUTPUT
-            echo "$REPORT" >> $GITHUB_OUTPUT
-            echo "EOF" >> $GITHUB_OUTPUT
+            # Escape the Trivy report for JSON
+            ESCAPED=$(cat trivy_repo_scan.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read())[1:-1])')
+            echo "report=$ESCAPED" >> $GITHUB_OUTPUT
           fi
 
   build:
@@ -239,12 +236,9 @@ jobs:
             echo "scan_status=success" >> $GITHUB_OUTPUT
           else
             echo "scan_status=failure" >> $GITHUB_OUTPUT
-            # Capture the full report for the notification job
-            REPORT=$(cat trivy_image_scan.txt)
-            # Use a delimiter for multiline output
-            echo "report<<EOF" >> $GITHUB_OUTPUT
-            echo "$REPORT" >> $GITHUB_OUTPUT
-            echo "EOF" >> $GITHUB_OUTPUT
+            # Escape the Trivy report for JSON
+            ESCAPED=$(cat trivy_image_scan.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read())[1:-1])')
+            echo "report=$ESCAPED" >> $GITHUB_OUTPUT
           fi
 
   deploy:
