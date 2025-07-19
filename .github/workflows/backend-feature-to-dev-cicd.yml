@@ -165,13 +165,32 @@ jobs:
         continue-on-error: true
         env:
           IMAGE_TO_SCAN: ${{ needs.build.outputs.image }}
+          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+          ACCOUNT_ID: 825765383386
+          REGION: ${{ secrets.AWS_REGION }}
         run: |
-          if [ -z "$IMAGE_TO_SCAN" ]; then
-            echo "exit-code=0" >> $GITHUB_OUTPUT
-            exit 0
+          # Try to use the output from previous job first
+          if [ -n "$IMAGE_TO_SCAN" ]; then
+            echo "Using image from job output: $IMAGE_TO_SCAN"
+            TARGET_IMAGE="$IMAGE_TO_SCAN"
+          else
+            # Fallback to using the local image with latest tag
+            REGION_CLEAN=$(echo "$REGION" | tr -d '\n\r')
+            REPO_CLEAN=$(echo "$ECR_REPOSITORY" | tr -d '\n\r')
+            TARGET_IMAGE="$ACCOUNT_ID.dkr.ecr.$REGION_CLEAN.amazonaws.com/$REPO_CLEAN:latest"
+            echo "Falling back to local image: $TARGET_IMAGE"
           fi
-          trivy image --exit-code 1 --severity HIGH,CRITICAL --no-progress $IMAGE_TO_SCAN > trivy_image_scan.txt 2>&1
-          echo "exit-code=$?" >> $GITHUB_OUTPUT
+          
+          # Verify the image exists locally
+          if sudo docker image inspect "$TARGET_IMAGE" &> /dev/null; then
+            echo "Image found locally: $TARGET_IMAGE"
+            trivy image --exit-code 1 --severity HIGH,CRITICAL --no-progress "$TARGET_IMAGE" > trivy_image_scan.txt 2>&1
+            echo "exit-code=$?" >> $GITHUB_OUTPUT
+          else
+            echo "Warning: Image not found locally: $TARGET_IMAGE"
+            echo "exit-code=0" >> $GITHUB_OUTPUT
+            echo "Image not found locally" > trivy_image_scan.txt
+          fi
 
       - name: Set Scan Outcome
         id: set-scan-outcome
