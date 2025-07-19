@@ -103,14 +103,7 @@ module "s3" {
   tags = local.common_tags
 }
 
-# Frontend Hosting Module
-module "frontend" {
-  source = "./modules/frontend"
 
-  name_prefix = local.name_prefix
-
-  tags = local.common_tags
-}
 
 # EC2 Management Module
 module "management" {
@@ -133,19 +126,21 @@ module "monitoring" {
 
   name_prefix = local.name_prefix
 
-  ecs_cluster_name = module.ecs.cluster_name
-  ecs_service_name = module.ecs.service_name
-  rds_instance_id  = module.rds.db_instance_id
-  alb_arn_suffix   = module.ecs.alb_arn_suffix
+  ecs_cluster_name      = module.ecs.cluster_name
+  ecs_service_name      = module.ecs.service_name
+  rds_instance_id       = module.rds.db_instance_id
+  alb_arn_suffix        = module.ecs.alb_arn_suffix
+  target_group_arn_suffix = module.ecs.target_group_arn_suffix
 
   tags = local.common_tags
 }
 
-# Artifact Store S3 Module
-module "artifact_store" {
-  source = "./modules/artifact-store"
+# Amplify Module for Frontend
+module "amplify" {
+  source = "./modules/amplify"
 
   name_prefix = local.name_prefix
+  backend_url = var.backend_url
 
   tags = local.common_tags
 }

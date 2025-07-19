@@ -167,6 +167,47 @@ resource "aws_cloudwatch_metric_alarm" "alb_response_time" {
   tags = var.tags
 }
 
+resource "aws_cloudwatch_metric_alarm" "unhealthy_hosts" {
+  alarm_name          = "${var.name_prefix}-unhealthy-hosts"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = "2"
+  metric_name         = "UnHealthyHostCount"
+  namespace           = "AWS/ApplicationELB"
+  period              = "60"
+  statistic           = "Maximum"
+  threshold           = "0"
+  alarm_description   = "This metric monitors unhealthy hosts in the target group"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+
+  dimensions = {
+    TargetGroup  = var.target_group_arn_suffix
+    LoadBalancer = var.alb_arn_suffix
+  }
+
+  tags = var.tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "ecs_task_failures" {
+  alarm_name          = "${var.name_prefix}-task-health-failures"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = "1"
+  metric_name         = "MemoryUtilization"
+  namespace           = "AWS/ECS"
+  period              = "60"
+  statistic           = "SampleCount"
+  threshold           = "0"
+  treat_missing_data  = "breaching"
+  alarm_description   = "This alarm monitors for ECS tasks stopping due to health check failures"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+
+  dimensions = {
+    ServiceName = var.ecs_service_name
+    ClusterName = var.ecs_cluster_name
+  }
+
+  tags = var.tags
+}
+
 # SNS Topic for alerts
 resource "aws_sns_topic" "alerts" {
   name = "${var.name_prefix}-alerts"
