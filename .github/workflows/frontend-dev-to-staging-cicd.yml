@@ -38,8 +38,61 @@ on:
         required: true
 
 jobs:
+  lint:
+    name: Run ESLint
+    runs-on: self-hosted
+    if: ${{ inputs.target_branch == 'staging' && inputs.repo_name == 'personal-finance-frontend' }}
+    steps:
+      - name: Checkout Frontend Repository
+        uses: actions/checkout@v3
+        with:
+          repository: AmaliTech-Training-Academy/personal-finance-frontend
+          ref: ${{ inputs.commit_sha }}
+          token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          path: frontend-staging
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+
+      - name: Install Dependencies
+        run: |
+          cd frontend-staging
+          npm install
+
+      - name: Run ESLint
+        run: |
+          cd frontend-staging
+          npx eslint . --ext .ts,.html || echo "ESLint found issues but continuing"
+
+  codeql:
+    name: Run CodeQL Analysis
+    runs-on: self-hosted
+    if: ${{ inputs.target_branch == 'staging' && inputs.repo_name == 'personal-finance-frontend' }}
+    permissions:
+      security-events: write
+    steps:
+      - name: Checkout Frontend Repository
+        uses: actions/checkout@v3
+        with:
+          repository: AmaliTech-Training-Academy/personal-finance-frontend
+          ref: ${{ inputs.commit_sha }}
+          token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          path: frontend-staging
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v2
+        with:
+          languages: javascript, typescript
+          source-root: frontend-staging
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v2
+
   build-and-deploy:
     name: Build and Deploy Frontend
+    needs: [lint, codeql]
     runs-on: self-hosted
     if: ${{ inputs.target_branch == 'staging' && inputs.repo_name == 'personal-finance-frontend' }}
 
