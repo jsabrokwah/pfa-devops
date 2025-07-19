@@ -160,6 +160,11 @@ jobs:
       scan_status: ${{ steps.set-scan-outcome.outputs.scan_status }}
       report: ${{ steps.set-scan-outcome.outputs.report }}
     steps:
+      - name: List Available Docker Images
+        run: |
+          echo "Available Docker images:"
+          sudo docker images
+
       - name: Run Trivy Image Scan
         id: trivy-image-scan
         continue-on-error: true
@@ -181,11 +186,27 @@ jobs:
             echo "Falling back to local image: $TARGET_IMAGE"
           fi
           
-          # Verify the image exists locally
-          if sudo docker image inspect "$TARGET_IMAGE" &> /dev/null; then
-            echo "Image found locally: $TARGET_IMAGE"
-            trivy image --exit-code 1 --severity HIGH,CRITICAL --no-progress "$TARGET_IMAGE" > trivy_image_scan.txt 2>&1
-            echo "exit-code=$?" >> $GITHUB_OUTPUT
+          # Get the exact image ID to make scan more specific
+          if sudo docker image inspect "$TARGET_IMAGE" --format '{{.Id}}' &> /dev/null; then
+            IMAGE_ID=$(sudo docker image inspect "$TARGET_IMAGE" --format '{{.Id}}')
+            echo "Found image ID: $IMAGE_ID for image: $TARGET_IMAGE"
+            echo "Running Trivy scan on image ID: $IMAGE_ID"
+            
+            # Run the scan and tee output to both file and stdout
+            trivy image --exit-code 1 --severity HIGH,CRITICAL "$IMAGE_ID" | tee trivy_image_scan.txt
+            SCAN_EXIT_CODE=${PIPESTATUS[0]}
+            
+            echo "Scan completed with exit code: $SCAN_EXIT_CODE"
+            echo "exit-code=$SCAN_EXIT_CODE" >> $GITHUB_OUTPUT
+            
+            # Show scan summary for visibility
+            echo "\n\n================ SCAN SUMMARY ================="
+            if [ -s trivy_image_scan.txt ]; then
+              echo "Vulnerabilities found. See above for details."
+            else
+              echo "No HIGH/CRITICAL vulnerabilities found."
+            fi
+            echo "================================================\n"
           else
             echo "Warning: Image not found locally: $TARGET_IMAGE"
             echo "exit-code=0" >> $GITHUB_OUTPUT
