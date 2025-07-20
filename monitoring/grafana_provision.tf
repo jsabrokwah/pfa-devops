@@ -3,7 +3,7 @@ resource "null_resource" "install_grafana" {
     connection {
       type        = "ssh"
       user        = "ubuntu"
-      host        = "18.201.37.250"
+      host        = "52.208.134.245"
       private_key = file("~/Downloads/pfa-management-key.pem")
     }
 

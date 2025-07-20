@@ -8,6 +8,6 @@ terraform {
 }
 
 provider "grafana" {
-  url  = "http://18.201.37.250:3000"
+  url  = "http://52.208.134.245:3000"
   auth = "admin:admin"  # Update this if you’ve changed the Grafana password
 }

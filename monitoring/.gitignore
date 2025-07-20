@@ -7,3 +7,11 @@ terraform.tfstate.backup
 *.log
 *.tfplan
 .terraform.lock.hcl
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Sensitive keys (just in case)
+*.pem
+*.key
