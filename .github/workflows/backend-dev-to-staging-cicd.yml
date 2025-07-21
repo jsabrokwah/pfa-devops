@@ -3,7 +3,7 @@
 # ===================================================================
 # This workflow handles the CI/CD process for dev branch being merged to staging
 # It includes security scanning, Docker image building, and ECS deployment
-# 
+#
 # IMPORTANT: Unlike feature-to-dev, security scans in this workflow are
 # treated as BLOCKERS that will prevent deployment if vulnerabilities are found
 # This enforces stricter security controls for the staging environment
@@ -121,6 +121,16 @@ jobs:
             ESCAPED=$(cat trivy_repo_scan.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read())[1:-1])')
             echo "report=$ESCAPED" >> $GITHUB_OUTPUT
           fi
+
+      # Preserve the repository security scan report as a downloadable artifact
+      # This allows team members to review the detailed vulnerability report even after the workflow completes
+      - name: Upload Repository Scan Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: repository-security-scan-${{ inputs.commit_sha }}
+          path: trivy_repo_scan.txt
+          retention-days: 14
 
   # ===================================================================
   # Build Docker Image Job
@@ -262,16 +272,63 @@ jobs:
       report: ${{ steps.set-scan-outcome.outputs.report }}
 
     steps:
+      # List all available Docker images on the runner for debugging and verification
+      # This helps identify which images are available for scanning
+      - name: List Available Docker Images
+        run: |
+          echo "Available Docker images:"
+          sudo docker images
+
+      # Scan the Docker image for security vulnerabilities
+      # This step has fallback logic to handle cases where the image name isn't passed correctly
+      # It will use the exact image ID for precise targeting and show results in real-time
       - name: Run Trivy Image Scan
         id: trivy-image-scan
         continue-on-error: true
         env:
           IMAGE_TO_SCAN: ${{ needs.build.outputs.image }}
+          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+          ACCOUNT_ID: 825765383386
+          REGION: ${{ secrets.AWS_REGION }}
         run: |
-          echo "Running Trivy scan on Docker image: $IMAGE_TO_SCAN"
-          trivy image --exit-code 1 --severity HIGH,CRITICAL --no-progress $IMAGE_TO_SCAN > trivy_image_scan.txt 2>&1
-          SCAN_EXIT_CODE=$?
-          echo "exit-code=$SCAN_EXIT_CODE" >> $GITHUB_OUTPUT
+          # Try to use the output from previous job first
+          if [ -n "$IMAGE_TO_SCAN" ]; then
+            echo "Using image from job output: $IMAGE_TO_SCAN"
+            TARGET_IMAGE="$IMAGE_TO_SCAN"
+          else
+            # Fallback to using the local image with staging tag
+            REGION_CLEAN=$(echo "$REGION" | tr -d '\n\r')
+            REPO_CLEAN=$(echo "$ECR_REPOSITORY" | tr -d '\n\r')
+            TARGET_IMAGE="$ACCOUNT_ID.dkr.ecr.$REGION_CLEAN.amazonaws.com/$REPO_CLEAN:staging"
+            echo "Falling back to local image: $TARGET_IMAGE"
+          fi
+
+          # Get the exact image ID to make scan more specific
+          if sudo docker image inspect "$TARGET_IMAGE" --format '{{.Id}}' &> /dev/null; then
+            IMAGE_ID=$(sudo docker image inspect "$TARGET_IMAGE" --format '{{.Id}}')
+            echo "Found image ID: $IMAGE_ID for image: $TARGET_IMAGE"
+            echo "Running Trivy scan on image ID: $IMAGE_ID"
+            
+            # Run the scan and tee output to both file and stdout
+            trivy image --exit-code 1 --severity HIGH,CRITICAL "$IMAGE_ID" | tee trivy_image_scan.txt
+            SCAN_EXIT_CODE=${PIPESTATUS[0]}
+            
+            echo "Scan completed with exit code: $SCAN_EXIT_CODE"
+            echo "exit-code=$SCAN_EXIT_CODE" >> $GITHUB_OUTPUT
+            
+            # Show scan summary for visibility
+            echo "\n\n================ SCAN SUMMARY ================="
+            if [ -s trivy_image_scan.txt ]; then
+              echo "Vulnerabilities found. See above for details."
+            else
+              echo "No HIGH/CRITICAL vulnerabilities found."
+            fi
+            echo "================================================\n"
+          else
+            echo "ERROR: Could not find Docker image: $TARGET_IMAGE"
+            echo "exit-code=1" >> $GITHUB_OUTPUT
+            echo "No image found to scan" > trivy_image_scan.txt
+          fi
 
       # Determine if the image scan found vulnerabilities
       # If vulnerabilities are found, the job will be marked as failed
@@ -288,6 +345,17 @@ jobs:
             ESCAPED=$(cat trivy_image_scan.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read())[1:-1])')
             echo "report=$ESCAPED" >> $GITHUB_OUTPUT
           fi
+
+      # Store the Docker image security scan report as an artifact
+      # This ensures the security findings are preserved and can be downloaded
+      # from the GitHub Actions UI for deeper analysis even after the workflow completes
+      - name: Upload Image Scan Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docker-image-security-scan-${{ inputs.commit_sha }}
+          path: trivy_image_scan.txt
+          retention-days: 14
 
   # ===================================================================
   # Deploy to ECS Staging Job
@@ -372,7 +440,7 @@ jobs:
   # The following jobs handle notifications for various workflow events
   # Each job sends a specific Slack notification based on job outcomes
   # ===================================================================
-  
+
   # Notify when repository security scan finds vulnerabilities
   # This is a critical failure that blocks deployment to staging
   notify-repo-scan-failure:
@@ -385,7 +453,7 @@ jobs:
         uses: slackapi/slack-github-action@v2.1.1
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-          webhook-type: 'incoming-webhook'
+          webhook-type: "incoming-webhook"
           payload: |-
             {
               "text": ":shield: Repository Security Scan FAILED - Dev-to-Staging Pipeline",
@@ -419,7 +487,7 @@ jobs:
         uses: slackapi/slack-github-action@v2.1.1
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-          webhook-type: 'incoming-webhook'
+          webhook-type: "incoming-webhook"
           payload: |-
             {
               "text": ":docker: Docker Image Security Scan FAILED - Dev-to-Staging Pipeline",
@@ -453,7 +521,7 @@ jobs:
         uses: slackapi/slack-github-action@v2.1.1
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-          webhook-type: 'incoming-webhook'
+          webhook-type: "incoming-webhook"
           payload: |-
             {
               "text": ":x: Build FAILED - Dev-to-Staging Pipeline",
@@ -486,7 +554,7 @@ jobs:
         uses: slackapi/slack-github-action@v2.1.1
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-          webhook-type: 'incoming-webhook'
+          webhook-type: "incoming-webhook"
           payload: |-
             {
               "text": ":x: Deployment FAILED - Dev-to-Staging Pipeline",
@@ -564,3 +632,82 @@ jobs:
             }
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+  # ===================================================================
+  # Security Reporting Job
+  # ===================================================================
+  # Creates a comprehensive security report by combining all scan results
+  # This report is saved as an artifact for later review and analysis
+  # Includes build context, scan results, and remediation guidance
+  # ===================================================================
+  generate-consolidated-report:
+    name: Generate Consolidated Security Report
+    needs: [repo-security-scan, image-security-scan, build, deploy]
+    runs-on: self-hosted
+    # Run this job regardless of whether previous jobs succeeded or failed
+    if: always()
+    steps:
+      # Download all security scan artifacts to consolidate them
+      - name: Download Repository Scan Report
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: repository-security-scan-${{ inputs.commit_sha }}
+          path: ./reports/
+
+      - name: Download Image Scan Report
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: docker-image-security-scan-${{ inputs.commit_sha }}
+          path: ./reports/
+
+      # Create a comprehensive security summary that combines all scan results
+      # This makes it easier for security teams to review all findings in one place
+      - name: Create Consolidated Security Report
+        run: |
+          mkdir -p ./reports
+          echo "# Comprehensive Security Report for ${{ inputs.repo_name }} - commit ${{ inputs.commit_sha }}" > ./reports/security-summary.md
+          echo "## Build Information" >> ./reports/security-summary.md
+          echo "- PR Title: ${{ inputs.pr_title }}" >> ./reports/security-summary.md
+          echo "- Author: ${{ inputs.pr_author }}" >> ./reports/security-summary.md
+          echo "- Branch: ${{ inputs.target_branch }}" >> ./reports/security-summary.md
+          echo "- Repository: ${{ inputs.repo_name }}" >> ./reports/security-summary.md
+          echo "- Commit: ${{ inputs.commit_sha }}" >> ./reports/security-summary.md
+          echo "- Workflow: Dev to Staging CI/CD" >> ./reports/security-summary.md
+          echo "- Generated: $(date)" >> ./reports/security-summary.md
+          echo "\n## Repository Security Scan Status" >> ./reports/security-summary.md
+          echo "Status: ${{ needs.repo-security-scan.outputs.status }}" >> ./reports/security-summary.md
+          if [ -f "./reports/trivy_repo_scan.txt" ]; then
+            echo "\n### Repository Scan Details" >> ./reports/security-summary.md
+            echo '```' >> ./reports/security-summary.md
+            cat ./reports/trivy_repo_scan.txt >> ./reports/security-summary.md
+            echo '```' >> ./reports/security-summary.md
+          else
+            echo "\n*Repository scan report not available*" >> ./reports/security-summary.md
+          fi
+          echo "\n## Docker Image Security Scan Status" >> ./reports/security-summary.md
+          echo "Status: ${{ needs.image-security-scan.outputs.scan_status }}" >> ./reports/security-summary.md
+          if [ -f "./reports/trivy_image_scan.txt" ]; then
+            echo "\n### Image Scan Details" >> ./reports/security-summary.md
+            echo '```' >> ./reports/security-summary.md
+            cat ./reports/trivy_image_scan.txt >> ./reports/security-summary.md
+            echo '```' >> ./reports/security-summary.md
+          else
+            echo "\n*Image scan report not available*" >> ./reports/security-summary.md
+          fi
+          echo "\n## Remediation Guidance" >> ./reports/security-summary.md
+          echo "For HIGH and CRITICAL vulnerabilities:" >> ./reports/security-summary.md
+          echo "1. Review the detailed findings in the scan reports" >> ./reports/security-summary.md
+          echo "2. Prioritize fixes based on severity and exploit potential" >> ./reports/security-summary.md
+          echo "3. Update dependencies to secure versions" >> ./reports/security-summary.md
+          echo "4. Re-run the pipeline to validate fixes" >> ./reports/security-summary.md
+
+      # Upload the consolidated report as an artifact with a predictable name
+      # This makes it easy to find the latest security report for any branch
+      - name: Upload Consolidated Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-to-staging-security-report-${{ inputs.commit_sha }}
+          path: ./reports/security-summary.md
+          retention-days: 30
