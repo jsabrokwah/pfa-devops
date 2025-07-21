@@ -128,6 +128,15 @@ jobs:
       pr_url: ${{ github.event.client_payload.pr_url }}
       target_branch: ${{ github.event.client_payload.target_branch }}
       repo_name: "personal-finance-frontend"
+      commit_sha: ${{ github.event.client_payload.commit_sha || github.sha }}
+    secrets:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_REGION: ${{ secrets.AWS_REGION }}
+      S3_BUCKET: ${{ secrets.S3_BUCKET }}
+      STAGING_API_URL: ${{ secrets.STAGING_API_URL }}
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      PERSONAL_ACCESS_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
 
   # CI/CD job for backend when staging is merged to production
   build-backend-prod:
