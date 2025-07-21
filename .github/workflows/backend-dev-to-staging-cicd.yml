@@ -1,7 +1,20 @@
+# ===================================================================
+# Dev to Staging CI/CD Workflow
+# ===================================================================
+# This workflow handles the CI/CD process for dev branch being merged to staging
+# It includes security scanning, Docker image building, and ECS deployment
+# 
+# IMPORTANT: Unlike feature-to-dev, security scans in this workflow are
+# treated as BLOCKERS that will prevent deployment if vulnerabilities are found
+# This enforces stricter security controls for the staging environment
+# ===================================================================
+
 name: Dev to Staging CI/CD
 
 on:
+  # This is a reusable workflow that can be called from other workflows
   workflow_call:
+    # Input parameters passed from the calling workflow
     inputs:
       pr_title:
         required: true
@@ -28,6 +41,7 @@ on:
         required: false
         type: boolean
         default: false
+    # Required secrets for AWS authentication, Docker registry, and notifications
     secrets:
       AWS_ACCESS_KEY_ID:
         required: true
@@ -46,7 +60,18 @@ on:
       PERSONAL_ACCESS_TOKEN:
         required: true
 
+# ===================================================================
+# Workflow Jobs
+# ===================================================================
+
 jobs:
+  # ===================================================================
+  # Repository Security Scan Job
+  # ===================================================================
+  # Scans the code repository for security vulnerabilities using Trivy
+  # Detects HIGH and CRITICAL vulnerabilities in dependencies and code
+  # In dev-to-staging, this is a BLOCKING check that will prevent deployment
+  # ===================================================================
   repo-security-scan:
     name: Repository Security Scan
     runs-on: self-hosted
@@ -64,6 +89,9 @@ jobs:
           ref: ${{ inputs.commit_sha }}
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
 
+      # Run Trivy filesystem scan to detect vulnerabilities in dependencies
+      # The --exit-code 1 flag makes Trivy return a non-zero exit code when vulnerabilities are found
+      # The --severity HIGH,CRITICAL flag focuses only on the most important vulnerabilities
       - name: Run Trivy Repository Scan
         id: trivy-scan
         continue-on-error: true
@@ -79,6 +107,9 @@ jobs:
             echo "No HIGH or CRITICAL security vulnerabilities found in repository."
           fi
 
+      # Determine if the repository scan found vulnerabilities
+      # If vulnerabilities are found, the job will be marked as failed
+      # The report is escaped for JSON to avoid issues with special characters
       - name: Set Job Outcome
         id: set-outcome
         run: |
@@ -91,6 +122,13 @@ jobs:
             echo "report=$ESCAPED" >> $GITHUB_OUTPUT
           fi
 
+  # ===================================================================
+  # Build Docker Image Job
+  # ===================================================================
+  # Builds the Docker image from the source code and pushes it to ECR
+  # This job only runs if the security scan passes (unlike feature-to-dev)
+  # The image is tagged with both 'staging' and the commit SHA for traceability
+  # ===================================================================
   build:
     name: Build Docker Image
     needs: repo-security-scan
@@ -207,6 +245,13 @@ jobs:
             echo "Build failed"
           fi
 
+  # ===================================================================
+  # Image Security Scan Job
+  # ===================================================================
+  # Scans the built Docker image for security vulnerabilities using Trivy
+  # In dev-to-staging, this is a BLOCKING check that will prevent deployment
+  # if HIGH or CRITICAL vulnerabilities are found in the container image
+  # ===================================================================
   image-security-scan:
     name: Image Security Scan
     needs: build
@@ -228,6 +273,9 @@ jobs:
           SCAN_EXIT_CODE=$?
           echo "exit-code=$SCAN_EXIT_CODE" >> $GITHUB_OUTPUT
 
+      # Determine if the image scan found vulnerabilities
+      # If vulnerabilities are found, the job will be marked as failed
+      # The report is escaped for JSON to avoid issues with special characters
       - name: Set scan outcome
         id: set-scan-outcome
         if: always()
@@ -241,6 +289,13 @@ jobs:
             echo "report=$ESCAPED" >> $GITHUB_OUTPUT
           fi
 
+  # ===================================================================
+  # Deploy to ECS Staging Job
+  # ===================================================================
+  # Deploys the built and scanned Docker image to Amazon ECS staging environment
+  # Only runs if both build and security scan jobs pass successfully
+  # This ensures only secure images are deployed to the staging environment
+  # ===================================================================
   deploy:
     name: Deploy to ECS
     needs: [build, image-security-scan]
@@ -258,6 +313,9 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
+      # Update the ECS service with the new Docker image
+      # Uses force-new-deployment to ensure the new image is deployed
+      # Waits for the service to stabilize before completing
       - name: Update ECS Service
         id: update-ecs
         continue-on-error: true
@@ -284,6 +342,8 @@ jobs:
             echo "ECS service update completed successfully!"
           } > deploy_output.txt 2>&1
 
+      # Determine if the deployment was successful and capture any errors
+      # Limits error messages to 1500 characters to avoid Slack message size issues
       - name: Set Deploy Outcome
         id: set-deploy-outcome
         if: always()
@@ -306,6 +366,15 @@ jobs:
             fi
           fi
 
+  # ===================================================================
+  # Notification Jobs
+  # ===================================================================
+  # The following jobs handle notifications for various workflow events
+  # Each job sends a specific Slack notification based on job outcomes
+  # ===================================================================
+  
+  # Notify when repository security scan finds vulnerabilities
+  # This is a critical failure that blocks deployment to staging
   notify-repo-scan-failure:
     name: Notify Repository Security Scan Failure
     needs: repo-security-scan
@@ -338,6 +407,8 @@ jobs:
               ]
             }
 
+  # Notify when Docker image security scan finds vulnerabilities
+  # This is a critical failure that blocks deployment to staging
   notify-image-scan-failure:
     name: Notify Docker Image Security Scan Failure
     needs: image-security-scan
@@ -370,6 +441,8 @@ jobs:
               ]
             }
 
+  # Notify when Docker build fails
+  # This is a critical failure that prevents deployment
   notify-build-failure:
     name: Notify Build Failure
     needs: build
@@ -402,6 +475,7 @@ jobs:
               ]
             }
 
+  # Notify when ECS deployment fails
   notify-deploy-failure:
     name: Notify Deployment Failure
     needs: deploy
@@ -434,6 +508,8 @@ jobs:
               ]
             }
 
+  # Notify on successful build and deployment to staging
+  # This is the happy path notification when everything succeeds
   notify-slack:
     name: Notify Slack of Success
     needs: [build, deploy]
