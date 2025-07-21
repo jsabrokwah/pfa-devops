@@ -3,7 +3,7 @@
 # ===================================================================
 # This workflow handles the CI/CD process for dev branch being merged to staging
 # It includes security scanning, Docker image building, and ECS deployment
-# 
+#
 # IMPORTANT: Unlike feature-to-dev, security scans in this workflow are
 # treated as BLOCKERS that will prevent deployment if vulnerabilities are found
 # This enforces stricter security controls for the staging environment
@@ -121,6 +121,16 @@ jobs:
             ESCAPED=$(cat trivy_repo_scan.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read())[1:-1])')
             echo "report=$ESCAPED" >> $GITHUB_OUTPUT
           fi
+
+      # Preserve the repository security scan report as a downloadable artifact
+      # This allows team members to review the detailed vulnerability report even after the workflow completes
+      - name: Upload Repository Scan Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: repository-security-scan-${{ inputs.commit_sha }}
+          path: trivy_repo_scan.txt
+          retention-days: 14
 
   # ===================================================================
   # Build Docker Image Job
@@ -289,6 +299,17 @@ jobs:
             echo "report=$ESCAPED" >> $GITHUB_OUTPUT
           fi
 
+      # Store the Docker image security scan report as an artifact
+      # This ensures the security findings are preserved and can be downloaded
+      # from the GitHub Actions UI for deeper analysis even after the workflow completes
+      - name: Upload Image Scan Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docker-image-security-scan-${{ inputs.commit_sha }}
+          path: trivy_image_scan.txt
+          retention-days: 14
+
   # ===================================================================
   # Deploy to ECS Staging Job
   # ===================================================================
@@ -372,7 +393,7 @@ jobs:
   # The following jobs handle notifications for various workflow events
   # Each job sends a specific Slack notification based on job outcomes
   # ===================================================================
-  
+
   # Notify when repository security scan finds vulnerabilities
   # This is a critical failure that blocks deployment to staging
   notify-repo-scan-failure:
@@ -385,7 +406,7 @@ jobs:
         uses: slackapi/slack-github-action@v2.1.1
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-          webhook-type: 'incoming-webhook'
+          webhook-type: "incoming-webhook"
           payload: |-
             {
               "text": ":shield: Repository Security Scan FAILED - Dev-to-Staging Pipeline",
@@ -419,7 +440,7 @@ jobs:
         uses: slackapi/slack-github-action@v2.1.1
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-          webhook-type: 'incoming-webhook'
+          webhook-type: "incoming-webhook"
           payload: |-
             {
               "text": ":docker: Docker Image Security Scan FAILED - Dev-to-Staging Pipeline",
@@ -453,7 +474,7 @@ jobs:
         uses: slackapi/slack-github-action@v2.1.1
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-          webhook-type: 'incoming-webhook'
+          webhook-type: "incoming-webhook"
           payload: |-
             {
               "text": ":x: Build FAILED - Dev-to-Staging Pipeline",
@@ -486,7 +507,7 @@ jobs:
         uses: slackapi/slack-github-action@v2.1.1
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
-          webhook-type: 'incoming-webhook'
+          webhook-type: "incoming-webhook"
           payload: |-
             {
               "text": ":x: Deployment FAILED - Dev-to-Staging Pipeline",
