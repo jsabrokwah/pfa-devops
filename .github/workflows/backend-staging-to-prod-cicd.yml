@@ -128,8 +128,8 @@ jobs:
     name: Build Docker Image
     needs: repo-security-scan
     runs-on: self-hosted
-    # Only run if the workflow is triggered by merging staging to production
-    if: ${{ inputs.event_type == 'staging_to_prod' && needs.repo-security-scan.outputs.status == 'success' }}
+    # Only run if the repository security scan passes
+    if: ${{ needs.repo-security-scan.outputs.status == 'success' }}
     outputs:
       build_status: ${{ steps.set-build-outcome.outputs.build_status }}
       image: ${{ steps.build-image.outputs.image }}
