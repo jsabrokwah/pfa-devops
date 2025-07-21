@@ -26,6 +26,9 @@ on:
       target_branch:
         required: true
         type: string
+      pr_url:
+        required: true
+        type: string
       commit_sha:
         required: true
         type: string
