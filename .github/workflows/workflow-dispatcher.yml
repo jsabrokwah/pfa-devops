@@ -7,6 +7,7 @@ on:
       - backend-feature-to-dev-merged
       - frontend-dev-to-staging-merged
       - backend-dev-to-staging-merged
+      - backend-staging-to-prod-merged
 
 jobs:
   notify-frontend-feature-to-dev-merged:
@@ -57,6 +58,18 @@ jobs:
     secrets:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
+  notify-backend-staging-to-prod-merged:
+    if: github.event.action == 'backend-staging-to-prod-merged'
+    uses: ./.github/workflows/pr-merged.yml
+    with:
+      pr_title: ${{ github.event.client_payload.pr_title }}
+      pr_author: ${{ github.event.client_payload.pr_author }}
+      pr_url: ${{ github.event.client_payload.pr_url }}
+      target_branch: ${{ github.event.client_payload.target_branch }}
+      repo_name: "Backend (Staging → Production)"
+    secrets:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
   # CI/CD job for backend when a feature is merged to dev
   build-backend-dev:
     needs: notify-backend-feature-to-dev-merged
@@ -93,11 +106,12 @@ jobs:
       commit_sha: ${{ github.event.client_payload.commit_sha || github.sha }}
       enable_ecs_deploy: true
       repo_name: "personal-finance-backend"
+      event_type: "dev_to_staging"
     secrets:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
       AWS_REGION: ${{ secrets.AWS_REGION }}
-      ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+      ECR_REPOSITORY_STAGING: ${{ secrets.ECR_REPOSITORY_STAGING }}
       ECS_SERVICE_STAGING: ${{ secrets.ECS_SERVICE_STAGING }}
       ECS_CLUSTER_STAGING: ${{ secrets.ECS_CLUSTER_STAGING }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
@@ -114,12 +128,26 @@ jobs:
       pr_url: ${{ github.event.client_payload.pr_url }}
       target_branch: ${{ github.event.client_payload.target_branch }}
       repo_name: "personal-finance-frontend"
-      commit_sha: ${{ github.event.client_payload.commit_sha }}
+
+  # CI/CD job for backend when staging is merged to production
+  build-backend-prod:
+    needs: notify-backend-staging-to-prod-merged
+    if: github.event.action == 'backend-staging-to-prod-merged'
+    uses: ./.github/workflows/backend-staging-to-prod-cicd.yml
+    with:
+      pr_title: ${{ github.event.client_payload.pr_title }}
+      pr_author: ${{ github.event.client_payload.pr_author }}
+      pr_url: ${{ github.event.client_payload.pr_url }}
+      target_branch: ${{ github.event.client_payload.target_branch }}
+      commit_sha: ${{ github.event.client_payload.commit_sha || github.sha }}
+      repo_name: "personal-finance-backend"
+      event_type: "staging_to_prod"
     secrets:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
       AWS_REGION: ${{ secrets.AWS_REGION }}
-      S3_BUCKET: ${{ secrets.S3_BUCKET }}
-      STAGING_API_URL: ${{ secrets.STAGING_API_URL }}
+      ECR_PROD_REPOSITORY: ${{ secrets.ECR_PROD_REPOSITORY }}
+      ECS_PROD_CLUSTER: ${{ secrets.ECS_PROD_CLUSTER }}
+      ECS_PROD_SERVICE: ${{ secrets.ECS_PROD_SERVICE }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-      PERSONAL_ACCESS_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+      REPO_ACCESS_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
