@@ -3,6 +3,9 @@ resource "aws_amplify_app" "frontend" {
   repository   = "https://github.com/AmaliTech-Training-Academy/personal-finance-frontend"
   platform     = "WEB"
   
+  # GitHub access token for repository access
+  access_token = var.github_access_token
+  
   build_spec = <<-EOT
 version: 1
 frontend:
@@ -60,7 +63,7 @@ EOT
 
 resource "aws_amplify_branch" "main" {
   app_id      = aws_amplify_app.frontend.id
-  branch_name = "staging"
+  branch_name = var.branch_name
   
   framework = "Angular"
   stage     = "PRODUCTION"

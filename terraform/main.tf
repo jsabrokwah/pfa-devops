@@ -141,6 +141,8 @@ module "amplify" {
 
   name_prefix = local.name_prefix
   backend_url = var.backend_url
+  github_access_token = var.github_access_token
+  branch_name = var.branch_name
 
   tags = local.common_tags
 }

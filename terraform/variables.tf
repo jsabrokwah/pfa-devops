@@ -133,3 +133,14 @@ variable "backend_url" {
   description = "Backend URL"
   type        = string
 }
+
+variable "github_access_token" {
+  description = "GitHub personal access token for Amplify repository access"
+  type        = string
+  sensitive   = true
+}
+
+variable "branch_name" {
+  description = "Github branch name for amplify repository"
+  type        = string
+}
