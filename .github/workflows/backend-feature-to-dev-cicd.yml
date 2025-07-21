@@ -1,7 +1,19 @@
+# ===================================================================
+# Feature to Dev CI/CD Workflow
+# ===================================================================
+# This workflow handles the CI/CD process for feature branches being merged to dev
+# It includes security scanning, Docker image building, and ECS deployment
+#
+# Security scans in this workflow are treated as warnings rather than blockers
+# to allow development to proceed while still alerting about vulnerabilities
+# ===================================================================
+
 name: Feature to Dev CI/CD
 
 on:
+  # This is a reusable workflow that can be called from other workflows
   workflow_call:
+    # Input parameters passed from the calling workflow
     inputs:
       pr_title:
         required: true
@@ -25,6 +37,7 @@ on:
         required: false
         type: boolean
         default: true
+    # Required secrets for AWS authentication, Docker registry, and notifications
     secrets:
       AWS_ACCESS_KEY_ID:
         required: true
@@ -43,7 +56,18 @@ on:
       PERSONAL_ACCESS_TOKEN:
         required: true
 
+# ===================================================================
+# Workflow Jobs
+# ===================================================================
+
 jobs:
+  # ===================================================================
+  # Repository Security Scan Job
+  # ===================================================================
+  # Scans the code repository for security vulnerabilities using Trivy
+  # Detects HIGH and CRITICAL vulnerabilities in dependencies and code
+  # In feature-to-dev, this is informational and won't block deployment
+  # ===================================================================
   repo-security-scan:
     name: Repository Security Scan
     runs-on: self-hosted
@@ -59,9 +83,12 @@ jobs:
           ref: ${{ inputs.commit_sha }}
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
 
+      # Run Trivy filesystem scan to detect vulnerabilities in dependencies
+      # The --exit-code 1 flag makes Trivy return a non-zero exit code when vulnerabilities are found
+      # The --severity HIGH,CRITICAL flag focuses only on the most important vulnerabilities
       - name: Run Trivy Repository Scan
         id: trivy-scan
-        continue-on-error: true
+        continue-on-error: true # Allow the workflow to continue even if vulnerabilities are found
         run: |
           trivy fs --exit-code 1 --severity HIGH,CRITICAL --no-progress . > trivy_repo_scan.txt 2>&1
           echo "exit-code=$?" >> $GITHUB_OUTPUT
@@ -76,11 +103,11 @@ jobs:
             ESCAPED=$(cat trivy_repo_scan.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read())[1:-1])')
             echo "error_details=$ESCAPED" >> $GITHUB_OUTPUT
           fi
-          
+
       # Preserve the repository security scan report as a downloadable artifact
       # This allows team members to review the detailed vulnerability report even after the workflow completes
       - name: Upload Repository Scan Report
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         if: always()
         with:
           name: repository-security-scan-${{ inputs.commit_sha }}
@@ -88,10 +115,18 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # ===================================================================
+  # Build Docker Image Job
+  # ===================================================================
+  # Builds the Docker image from the source code and pushes it to ECR
+  # This job runs even if the security scan finds vulnerabilities
+  # The image is tagged with both 'latest' and the commit SHA for traceability
+  # ===================================================================
   build:
     name: Build Docker Image
     needs: repo-security-scan
     runs-on: self-hosted
+    # Always run the build job regardless of repo-security-scan outcome
     if: ${{ always() && inputs.target_branch == 'dev' && inputs.repo_name == 'personal-finance-backend' }}
     outputs:
       build_status: ${{ steps.set-build-outcome.outputs.build_status }}
@@ -122,6 +157,9 @@ jobs:
           echo "$ECR_PASSWORD" | sudo docker login --username AWS --password-stdin "$ECR_REGISTRY"
           echo "registry=$ECR_REGISTRY" >> $GITHUB_OUTPUT
 
+      # Build the Docker image, tag it with 'latest' and commit SHA, and push to ECR
+      # This step captures all output to a file for error reporting if needed
+      # The image URI is set as a job output for use in subsequent jobs
       - name: Build, tag, and push image to Amazon ECR
         id: build-image
         continue-on-error: true
@@ -162,6 +200,13 @@ jobs:
             echo "EOF" >> $GITHUB_OUTPUT
           fi
 
+  # ===================================================================
+  # Image Security Scan Job
+  # ===================================================================
+  # Scans the built Docker image for security vulnerabilities using Trivy
+  # Uses image ID for precise targeting and shows results in real-time
+  # In feature-to-dev, vulnerabilities are treated as warnings, not blockers
+  # ===================================================================
   image-security-scan:
     name: Image Security Scan
     needs: build
@@ -171,14 +216,19 @@ jobs:
       scan_status: ${{ steps.set-scan-outcome.outputs.scan_status }}
       report: ${{ steps.set-scan-outcome.outputs.report }}
     steps:
+      # List all available Docker images on the runner for debugging and verification
+      # This helps identify which images are available for scanning
       - name: List Available Docker Images
         run: |
           echo "Available Docker images:"
           sudo docker images
 
+      # Scan the Docker image for security vulnerabilities
+      # This step has fallback logic to handle cases where the image name isn't passed correctly
+      # It will use the exact image ID for precise targeting and show results in real-time
       - name: Run Trivy Image Scan
         id: trivy-image-scan
-        continue-on-error: true
+        continue-on-error: true # Allow the workflow to continue even if vulnerabilities are found
         env:
           IMAGE_TO_SCAN: ${{ needs.build.outputs.image }}
           ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
@@ -196,7 +246,7 @@ jobs:
             TARGET_IMAGE="$ACCOUNT_ID.dkr.ecr.$REGION_CLEAN.amazonaws.com/$REPO_CLEAN:latest"
             echo "Falling back to local image: $TARGET_IMAGE"
           fi
-          
+
           # Get the exact image ID to make scan more specific
           if sudo docker image inspect "$TARGET_IMAGE" --format '{{.Id}}' &> /dev/null; then
             IMAGE_ID=$(sudo docker image inspect "$TARGET_IMAGE" --format '{{.Id}}')
@@ -235,12 +285,12 @@ jobs:
             ESCAPED=$(cat trivy_image_scan.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read())[1:-1])')
             echo "report=$ESCAPED" >> $GITHUB_OUTPUT
           fi
-      
+
       # Store the Docker image security scan report as an artifact
       # This ensures the security findings are preserved and can be downloaded
       # from the GitHub Actions UI for deeper analysis even after the workflow completes
       - name: Upload Image Scan Report
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         if: always()
         with:
           name: docker-image-security-scan-${{ inputs.commit_sha }}
@@ -248,10 +298,18 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # ===================================================================
+  # Deploy to ECS Job
+  # ===================================================================
+  # Deploys the built image to Amazon ECS
+  # In feature-to-dev, deployment proceeds even if security scans find issues
+  # Waits for the service to stabilize before completing
+  # ===================================================================
   deploy:
     name: Deploy to ECS
     needs: [build, image-security-scan]
     runs-on: self-hosted
+    # Deploy if build was successful, regardless of image scan results in feature-to-dev
     if: ${{ needs.build.outputs.build_status == 'success' }}
     outputs:
       deploy_status: ${{ steps.set-deploy-outcome.outputs.deploy_status }}
@@ -264,6 +322,9 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
+      # Update the ECS service to deploy the new container image
+      # Forces a new deployment and waits for the service to stabilize
+      # All output is captured to a file for error reporting if needed
       - name: Update ECS Service
         id: update-ecs
         continue-on-error: true
@@ -296,6 +357,14 @@ jobs:
             echo "EOF" >> $GITHUB_OUTPUT
           fi
 
+  # ===================================================================
+  # Notification Jobs
+  # ===================================================================
+  # The following jobs handle notifications for various workflow events
+  # Each job sends a specific Slack notification based on job outcomes
+  # ===================================================================
+
+  # Notify when repository security scan finds vulnerabilities
   notify-repo-scan-failure:
     name: Notify Repository Security Scan Failure
     needs: repo-security-scan
@@ -321,6 +390,8 @@ jobs:
               ]
             }
 
+  # Notify when Docker image security scan finds vulnerabilities
+  # In feature-to-dev, this is a warning notification since deployment continues
   notify-image-scan-failure:
     name: Notify Docker Image Security Scan Failure
     needs: image-security-scan
@@ -346,6 +417,8 @@ jobs:
               ]
             }
 
+  # Notify when Docker build fails
+  # This is a critical failure that prevents deployment
   notify-build-failure:
     name: Notify Build Failure
     needs: build
@@ -371,6 +444,7 @@ jobs:
               ]
             }
 
+  # Notify when ECS deployment fails
   notify-deploy-failure:
     name: Notify Deployment Failure
     needs: deploy
@@ -396,6 +470,13 @@ jobs:
               ]
             }
 
+  # ===================================================================
+  # Security Reporting Job
+  # ===================================================================
+  # Creates a comprehensive security report by combining all scan results
+  # This report is saved as an artifact for later review and analysis
+  # Includes build context, scan results, and remediation guidance
+  # ===================================================================
   generate-consolidated-report:
     name: Generate Consolidated Security Report
     needs: [repo-security-scan, image-security-scan, build, deploy]
@@ -405,19 +486,19 @@ jobs:
     steps:
       # Download all security scan artifacts to consolidate them
       - name: Download Repository Scan Report
-        uses: actions/download-artifact@v3
+        uses: actions/download-artifact@v4
         continue-on-error: true
         with:
           name: repository-security-scan-${{ inputs.commit_sha }}
           path: ./reports/
-      
+
       - name: Download Image Scan Report
-        uses: actions/download-artifact@v3
+        uses: actions/download-artifact@v4
         continue-on-error: true
         with:
           name: docker-image-security-scan-${{ inputs.commit_sha }}
           path: ./reports/
-      
+
       # Create a comprehensive security summary that combines all scan results
       # This makes it easier for security teams to review all findings in one place
       - name: Create Consolidated Security Report
@@ -458,17 +539,19 @@ jobs:
           echo "2. Prioritize fixes based on severity and exploit potential" >> ./reports/security-summary.md
           echo "3. Update dependencies to secure versions" >> ./reports/security-summary.md
           echo "4. Re-run the pipeline to validate fixes" >> ./reports/security-summary.md
-      
+
       # Upload the consolidated report as an artifact with a predictable name
       # This makes it easy to find the latest security report for any branch
       - name: Upload Consolidated Report
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: feature-to-dev-security-report-${{ inputs.commit_sha }}
           path: ./reports/security-summary.md
           retention-days: 30
           if-no-files-found: warn
 
+  # Notify on successful build and deployment
+  # This is the happy path notification when everything succeeds
   notify-slack:
     name: Notify Slack of Success
     needs: [build, deploy]
